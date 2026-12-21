@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v14 · 자동 동기화)</title>
+  <title>나만의 팬픽션 서재 (v16 · 로그인 전용)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -415,11 +415,10 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v14</span>
+      <span class="badge">v16</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
-      <button id="cloudBtn" class="sm" title="클라우드 동기화 상태">☁️ 로그인 대기</button>
       <button id="dictBtn" class="sm">📖 한·중 단어장</button>
       <button id="themeBtn" class="sm">🌗 테마</button>
       <button id="backupBtn" class="sm">💾 백업/복원</button>
@@ -619,40 +618,10 @@
   </div>
 </div>
 
-<!-- Cloud Sync (Firebase Firestore) Modal -->
-<div class="modal-backdrop" id="cloudModal">
-  <div class="modal">
-    <h3>☁️ Firebase 실시간 클라우드 동기화</h3>
-    <p style="font-size:0.82rem; color:var(--text-muted); line-height:1.5;">
-      복사해 두신 <code>firebaseConfig</code> 코드 전체(또는 <code>{ ... }</code> 부분)를 아래에 붙여넣고 저장하세요.
-      각 사용자가 상단 <strong>🔑 Google 로그인</strong>으로 본인 계정에 로그인하면, <strong>사용자별(UID) 독립 서랍</strong>에 작품 목록·번역본·단어장이 저장되어 다른 사람과 데이터가 섞이지 않습니다.
-    </p>
-    <div id="cloudStatusBadge" style="font-size:0.8rem; padding:6px 10px; border-radius:8px; background:var(--surface-2); color:var(--text-muted);">
-      현재 상태: 연결되지 않음 (로컬 저장 모드)
-    </div>
-    <div class="field">
-      <label>firebaseConfig 붙여넣기</label>
-      <textarea id="firebaseConfigInput" rows="7" placeholder="const firebaseConfig = {
-  apiKey: &quot;...&quot;,
-  authDomain: &quot;...&quot;,
-  projectId: &quot;...&quot;,
-  ...
-};" style="font-family:monospace; font-size:0.8rem;"></textarea>
-    </div>
-    <div class="modal-actions" style="justify-content:space-between;">
-      <button id="cloudDisconnectBtn" class="danger sm">연결 해제</button>
-      <div style="display:flex; gap:8px;">
-        <button id="closeCloudBtn">닫기</button>
-        <button id="saveCloudBtn" class="primary">저장 및 연결</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v14_data';
+  const DB_KEY = 'fanfic_library_v16_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -1140,7 +1109,8 @@
   window.deleteWork = function(id) {
     if (!confirm('이 작품을 서재에서 삭제할까요?')) return;
     works = works.filter(w => w.id !== id);
-    saveWorks();
+    deleteSingleWorkFromCloud(id);
+    try { localStorage.setItem(DB_KEY, JSON.stringify(works)); } catch {}
     renderLibrary();
     showToast('작품이 삭제되었습니다.');
   };
@@ -1544,20 +1514,12 @@
   }
 
   function updateCloudStatus(connected, msg = '') {
-    const badge = document.getElementById('cloudStatusBadge');
-    const btn = document.getElementById('cloudBtn');
-    if (connected) {
-      if (badge) {
-        badge.textContent = '현재 상태: 클라우드 실시간 동기화 중 ✓' + (msg ? ' · ' + msg : '');
-        badge.style.color = 'var(--success)';
-      }
-      if (btn) btn.textContent = '☁️ 동기화 중 ✓';
-    } else {
-      if (badge) {
-        badge.textContent = '현재 상태: ' + (msg || 'Google 로그인 대기 중');
-        badge.style.color = 'var(--text-muted)';
-      }
-      if (btn) btn.textContent = msg ? '☁️ ' + msg : '☁️ 로그인 대기';
+    // Cloud UI button and modal removed in v16 (login-only mode)
+    const authBtn = document.getElementById('authBtn');
+    if (authBtn && connected && fbUser) {
+      const label = fbUser.email ? fbUser.email.split('@')[0] : '로그인됨';
+      authBtn.textContent = `👤 ${label} ✓`;
+      authBtn.title = `${fbUser.email || ''} (실시간 동기화 중 · 클릭하면 로그아웃)`;
     }
   }
 
@@ -1599,79 +1561,115 @@
     return fbDb.collection('users').doc(fbUser.uid).collection('data');
   }
 
-  async function migrateLegacyDataIfNeeded(worksDocRef, dictDocRef) {
-    if (!fbUser || fbUser.email !== 'hamaga109@gmail.com') return false;
+  function getUserWorksCol() {
+    if (!fbDb || !fbUser) return null;
+    return fbDb.collection('users').doc(fbUser.uid).collection('works');
+  }
+
+  function saveSingleWorkToCloud(work) {
+    const wCol = getUserWorksCol();
+    if (!wCol || !work || !work.id || isRemoteUpdating) return;
+    wCol.doc(String(work.id)).set({
+      ...work,
+      updatedAt: Date.now()
+    }).catch(err => {
+      console.error(err);
+      showToast('작품 저장 실패: ' + err.message);
+    });
+  }
+
+  function deleteSingleWorkFromCloud(workId) {
+    const wCol = getUserWorksCol();
+    if (!wCol || !workId || isRemoteUpdating) return;
+    wCol.doc(String(workId)).delete().catch(err => {
+      console.error(err);
+      showToast('작품 삭제 실패: ' + err.message);
+    });
+  }
+
+  async function migrateWorksToSubcollection(worksCol, dataCol) {
     try {
-      const legacyWorksRef = fbDb.collection('fanfic_library').doc('works_v1');
-      const legacyDictRef = fbDb.collection('fanfic_library').doc('dict_v1');
-      const [lWorksSnap, lDictSnap] = await Promise.all([
-        legacyWorksRef.get().catch(() => null),
-        legacyDictRef.get().catch(() => null)
-      ]);
-      let migrated = false;
-      if (lWorksSnap && lWorksSnap.exists && Array.isArray(lWorksSnap.data().works)) {
-        await worksDocRef.set({ works: lWorksSnap.data().works, updatedAt: Date.now(), migratedFrom: 'fanfic_library' });
-        migrated = true;
+      // 1. Check previous v13/v14 single-document path: users/{uid}/data/works_v1
+      let legacyList = null;
+      const v14Snap = await dataCol.doc('works_v1').get().catch(() => null);
+      if (v14Snap && v14Snap.exists && Array.isArray(v14Snap.data().works) && v14Snap.data().works.length) {
+        legacyList = v14Snap.data().works;
       }
-      if (lDictSnap && lDictSnap.exists && Array.isArray(lDictSnap.data().dict)) {
-        await dictDocRef.set({ dict: lDictSnap.data().dict, updatedAt: Date.now(), migratedFrom: 'fanfic_library' });
-        migrated = true;
+
+      // 2. If not found and user is owner, check legacy fanfic_library/works_v1
+      if (!legacyList && fbUser && fbUser.email === 'hamaga109@gmail.com') {
+        const legacyWorksSnap = await fbDb.collection('fanfic_library').doc('works_v1').get().catch(() => null);
+        if (legacyWorksSnap && legacyWorksSnap.exists && Array.isArray(legacyWorksSnap.data().works)) {
+          legacyList = legacyWorksSnap.data().works;
+        }
+        const legacyDictSnap = await fbDb.collection('fanfic_library').doc('dict_v1').get().catch(() => null);
+        if (legacyDictSnap && legacyDictSnap.exists && Array.isArray(legacyDictSnap.data().dict)) {
+          await dataCol.doc('dict_v1').set({ dict: legacyDictSnap.data().dict, updatedAt: Date.now(), migratedFrom: 'fanfic_library' }).catch(() => {});
+        }
       }
-      if (migrated) {
-        showToast('기존 서재 데이터를 내 계정(UID) 서랍으로 자동 이전했습니다! ✓', 3500);
+
+      if (legacyList && legacyList.length) {
+        const batch = fbDb.batch();
+        legacyList.forEach(w => {
+          if (!w || !w.id) return;
+          batch.set(worksCol.doc(String(w.id)), { ...w, updatedAt: Date.now() });
+        });
+        await batch.commit();
+        showToast(`기존 ${legacyList.length}개 작품을 개별 문서로 자동 분리 이전했습니다! ✓`, 3500);
+        return true;
       }
-      return migrated;
+      return false;
     } catch (err) {
-      console.warn('Legacy migration skipped:', err);
+      console.warn('Migration skipped:', err);
       return false;
     }
   }
 
   function attachFirestoreListeners() {
-    const col = getUserDataCol();
-    if (!col) return;
+    const dataCol = getUserDataCol();
+    const worksCol = getUserWorksCol();
+    if (!dataCol || !worksCol) return;
     if (fbUnsubWorks) fbUnsubWorks();
     if (fbUnsubDict) fbUnsubDict();
 
-    const worksDocRef = col.doc('works_v1');
-    const dictDocRef = col.doc('dict_v1');
-
-    // Real-time listener for user-isolated works
+    // Real-time listener for per-work documents (no 1MB total library limit)
     let migrationChecked = false;
-    fbUnsubWorks = worksDocRef.onSnapshot(async snap => {
-      if (snap.exists) {
-        const data = snap.data();
-        if (Array.isArray(data.works)) {
-          isRemoteUpdating = true;
-          works = data.works;
-          try { localStorage.setItem(DB_KEY, JSON.stringify(works)); } catch {}
-          if (document.getElementById('libraryView').style.display !== 'none') {
-            renderLibrary();
-          } else if (currentWorkId) {
-            renderReader();
-          }
-          isRemoteUpdating = false;
+    fbUnsubWorks = worksCol.onSnapshot(async snap => {
+      if (!snap.empty) {
+        isRemoteUpdating = true;
+        works = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        works.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        try { localStorage.setItem(DB_KEY, JSON.stringify(works)); } catch {}
+        if (document.getElementById('libraryView').style.display !== 'none') {
+          renderLibrary();
+        } else if (currentWorkId) {
+          renderReader();
         }
+        isRemoteUpdating = false;
       } else {
-        // If empty, try migrating legacy data first (for hamaga109@gmail.com)
         if (!migrationChecked) {
           migrationChecked = true;
-          const migrated = await migrateLegacyDataIfNeeded(worksDocRef, dictDocRef);
+          const migrated = await migrateWorksToSubcollection(worksCol, dataCol);
           if (migrated) return;
         }
-        // Otherwise initialize user's own shelf with current local works
         if (works && works.length) {
-          worksDocRef.set({ works, updatedAt: Date.now() }).catch(console.error);
+          const batch = fbDb.batch();
+          works.forEach(w => {
+            if (!w || !w.id) return;
+            batch.set(worksCol.doc(String(w.id)), { ...w, updatedAt: Date.now() });
+          });
+          batch.commit().catch(console.error);
         }
       }
-      updateCloudStatus(true);
+      updateCloudStatus(true, '작품별 분리 저장');
     }, err => {
       console.error(err);
-      updateCloudStatus(false, '권한 오류 (Google 로그인 또는 규칙 확인)');
+      updateCloudStatus(false, '권한 오류 (Firestore 규칙 확인)');
       showToast('Firestore 오류: ' + err.message);
     });
 
     // Real-time listener for user-isolated dictionary
+    const dictDocRef = dataCol.doc('dict_v1');
     fbUnsubDict = dictDocRef.onSnapshot(snap => {
       if (snap.exists && Array.isArray(snap.data().dict)) {
         isRemoteUpdating = true;
@@ -1711,12 +1709,15 @@
   }
 
   function pushWorksToCloud() {
-    const col = getUserDataCol();
-    if (!col || isRemoteUpdating) return;
-    col.doc('works_v1').set({
-      works,
-      updatedAt: Date.now()
-    }).catch(err => {
+    const wCol = getUserWorksCol();
+    if (!wCol || isRemoteUpdating) return;
+    if (!works || !works.length) return;
+    const batch = fbDb.batch();
+    works.forEach(w => {
+      if (!w || !w.id) return;
+      batch.set(wCol.doc(String(w.id)), { ...w, updatedAt: w.updatedAt || Date.now() });
+    });
+    batch.commit().catch(err => {
       console.error(err);
       showToast('클라우드 저장 실패: ' + err.message);
     });
@@ -1731,33 +1732,9 @@
     }).catch(console.error);
   }
 
-  // Modal events
-  document.getElementById('cloudBtn').addEventListener('click', () => {
-    const saved = localStorage.getItem(FB_CONFIG_KEY) || '';
-    document.getElementById('firebaseConfigInput').value = saved;
-    document.getElementById('cloudModal').classList.add('open');
-  });
-  document.getElementById('closeCloudBtn').addEventListener('click', () => {
-    document.getElementById('cloudModal').classList.remove('open');
-  });
-  document.getElementById('saveCloudBtn').addEventListener('click', () => {
-    const raw = document.getElementById('firebaseConfigInput').value.trim();
-    const cfg = parseFirebaseConfigInput(raw);
-    if (!cfg || !cfg.apiKey || !cfg.projectId) {
-      showToast('올바른 firebaseConfig 형식이 아닙니다. { ... } 전체를 붙여넣어 주세요.');
-      return;
-    }
-    localStorage.setItem(FB_CONFIG_KEY, raw);
-    const ok = initFirebaseSync(cfg);
-    if (ok) {
-      showToast('Firebase 클라우드 동기화가 연결되었습니다!');
-      document.getElementById('cloudModal').classList.remove('open');
-    }
-  });
   document.getElementById('authBtn').addEventListener('click', async () => {
     if (!fbAuth) {
-      showToast('먼저 ☁️ 클라우드 동기화에서 firebaseConfig를 저장해 주세요.');
-      document.getElementById('cloudModal').classList.add('open');
+      showToast('클라우드 인증을 초기화하는 중입니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     if (fbUser) {
@@ -1789,20 +1766,6 @@
     }
   });
 
-  document.getElementById('cloudDisconnectBtn').addEventListener('click', () => {
-    localStorage.removeItem(FB_CONFIG_KEY);
-    if (fbUnsubWorks) { fbUnsubWorks(); fbUnsubWorks = null; }
-    if (fbUnsubDict) { fbUnsubDict(); fbUnsubDict = null; }
-    if (fbUnsubAuth) { fbUnsubAuth(); fbUnsubAuth = null; }
-    fbDb = null;
-    fbAuth = null;
-    fbUser = null;
-    updateAuthButton(null);
-    document.getElementById('firebaseConfigInput').value = '';
-    updateCloudStatus(false);
-    showToast('클라우드 동기화 연결이 해제되었습니다.');
-  });
-
   const BUILTIN_FIREBASE_CONFIG = {
     apiKey: "AIzaSyBkIs8g3h1ZY6b-m-20ZcpxP2BEsjqhZFQ",
     authDomain: "my-fanfic-library.firebaseapp.com",
@@ -1817,14 +1780,6 @@
   loadWorks();
   renderLibrary();
   (function autoConnectCloud() {
-    const raw = localStorage.getItem(FB_CONFIG_KEY);
-    if (raw) {
-      const cfg = parseFirebaseConfigInput(raw);
-      if (cfg) {
-        initFirebaseSync(cfg);
-        return;
-      }
-    }
     initFirebaseSync(BUILTIN_FIREBASE_CONFIG);
   })();
 </script>
