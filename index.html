@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>나만의 팬픽션 서재 (v12 · Google 로그인 동기화)</title>
+  <style>
+    :root {
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --surface-2: #efece6;
+      --text: #22201d;
+      --text-muted: #6b655c;
+      --border: #e3ded5;
+      --accent: #3d4f63;
+      --accent-hover: #2d3b4b;
+      --danger: #b84a4a;
+      --success: #2f6f4f;
+      --radius: 14px;
+      --reader-font-size: 17px;
+      --reader-line-height: 1.9;
+    }
+    [data-theme="sepia"] {
+      --bg: #f4ecd8;
+      --surface: #fbf5e6;
+      --surface-2: #ede2c8;
+      --text: #3a2e21;
+      --text-muted: #786651;
+      --border: #dfd2b5;
+      --accent: #6e5034;
+      --accent-hover: #533a24;
+    }
+    [data-theme="dark"] {
+      --bg: #17181a;
+      --surface: #222428;
+      --surface-2: #2b2e33;
+      --text: #e6e3dd;
+      --text-muted: #9a968e;
+      --border: #33363c;
+      --accent: #7da2c9;
+      --accent-hover: #9bbbe0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+    .brand .badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, .btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: var(--surface-2); }
+    button.primary, .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.primary:hover, .btn.primary:hover { background: var(--accent-hover); }
+    button.danger { color: var(--danger); }
+    button.sm, .btn.sm { font-size: 0.78rem; padding: 5px 9px; border-radius: 8px; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin-bottom: 18px;
+      align-items: stretch;
+    }
+    @media (max-width: 640px) {
+      .upload-row { grid-template-columns: 1fr; }
+    }
+    .upload-box {
+      border: 2px dashed var(--border);
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box:hover, .upload-box.dragover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+    .upload-box h3 { font-size: 0.95rem; margin-bottom: 2px; }
+    .upload-box p { font-size: 0.8rem; color: var(--text-muted); }
+    #fileInput { display: none; }
+
+    .add-direct-btn {
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .search-group {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+      flex-wrap: wrap;
+    }
+    input[type="text"], input[type="url"], input[type="date"], textarea, select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      width: 100%;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    .search-input { flex: 1; min-width: 180px; width: auto; }
+    .toolbar select { width: auto; }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .lang-pill {
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+    .card-title:hover { color: var(--accent); }
+    .card-sub { font-size: 0.82rem; color: var(--text-muted); }
+    .card-summary {
+      font-size: 0.88rem;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      font-size: 0.74rem;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .card-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Reader View */
+    .reader-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .reader-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .reader-controls select { width: auto; }
+
+    .reader-content {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 20px;
+    }
+    .reader-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .reader-header h2 { font-size: 1.3rem; line-height: 1.35; }
+    .split-view {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .split-view { grid-template-columns: 1fr; }
+      .reader-content { padding: 18px 14px; }
+    }
+    .prose {
+      font-size: var(--reader-font-size);
+      line-height: var(--reader-line-height);
+      word-break: keep-all;
+      font-family: Georgia, "Apple SD Gothic Neo", "Noto Serif KR", serif;
+    }
+    .prose p { margin-bottom: 1.1em; }
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-family: inherit;
+    }
+
+    /* Inline Editor inside Reader */
+    .editor-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .editor-box.open { display: flex; }
+    .editor-box textarea {
+      min-height: 360px;
+      font-size: 0.95rem;
+      line-height: 1.75;
+      resize: vertical;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h3 { font-size: 1.1rem; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #222;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 0.85rem;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand" id="goHomeBtn">
+      <span>📚 나만의 팬픽션 서재</span>
+      <span class="badge">v12</span>
+    </div>
+    <div class="header-actions">
+      <button id="authBtn" class="sm">🔑 Google 로그인</button>
+      <button id="cloudBtn" class="sm">☁️ 클라우드 동기화</button>
+      <button id="dictBtn" class="sm">📖 한·중 단어장</button>
+      <button id="themeBtn" class="sm">🌗 테마</button>
+      <button id="backupBtn" class="sm">💾 백업/복원</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Library View -->
+  <section id="libraryView">
+    <div class="upload-row">
+      <div class="upload-box" id="uploadBox">
+        <h3>AO3 HTML 파일 업로드 (선택)</h3>
+        <p>파일을 끌어오거나 클릭하면 날짜·원문 링크·태그·챕터를 자동으로 정리해 줍니다.</p>
+        <input type="file" id="fileInput" accept=".html,.htm" multiple />
+      </div>
+      <button id="newWorkBtn" class="primary add-direct-btn">➕ 작품·번역본 직접 등록</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-group">
+        <input type="text" id="searchInput" class="search-input" placeholder="제목, 작가, 키워드, 줄거리 검색..." />
+        <select id="sortSelect">
+          <option value="recent">최근 업로드순</option>
+          <option value="author">작가순</option>
+          <option value="title">제목순</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="cardViewBtn" class="sm primary">카드</button>
+        <button id="tableViewBtn" class="sm">표(목록)</button>
+      </div>
+    </div>
+
+    <div id="countLabel" style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;"></div>
+    <div id="libraryContainer"></div>
+  </section>
+
+  <!-- Reader View -->
+  <section id="readerView" style="display:none;">
+    <div class="reader-bar">
+      <div class="reader-controls">
+        <button id="backBtn" class="sm">← 서재로</button>
+        <select id="chapterSelect"></select>
+        <select id="modeSelect">
+          <option value="ko">번역본 보기</option>
+          <option value="orig">원문 보기</option>
+          <option value="split">병렬 보기 (원문+번역)</option>
+        </select>
+      </div>
+      <div class="reader-controls">
+        <button id="fontMinusBtn" class="sm">A-</button>
+        <button id="fontPlusBtn" class="sm">A+</button>
+        <a id="sourceLinkBtn" class="btn sm" target="_blank" rel="noopener noreferrer" style="display:none;">🔗 원문 링크</a>
+        <button id="googleTransBtn" class="sm">🌐 구글 번역</button>
+        <button id="copyBtn" class="sm">📋 복사</button>
+        <button id="bulkTransBtn" class="sm">📄 번역본 올리기 (자동 챕터 분할)</button>
+        <input type="file" id="bulkTransFileInput" accept=".txt,.md,.html,.htm" style="display:none;" />
+        <button id="toggleEditChapterBtn" class="sm primary">✏️ 번역본 입력/수정</button>
+      </div>
+    </div>
+
+    <div class="reader-content">
+      <div class="reader-header">
+        <div>
+          <h2 id="readerTitle"></h2>
+          <div id="readerMeta" style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;"></div>
+          <div id="readerTags" class="tags" style="margin-top:8px;"></div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span id="readerStatus" style="font-size:0.8rem; color:var(--text-muted);"></span>
+          <button id="addChapterBtn" class="sm">+ 새 화 추가</button>
+        </div>
+      </div>
+
+      <!-- Drag & Drop Translation Upload Box inside Reader -->
+      <div class="upload-box" id="readerTransDropBox" style="padding:14px 12px; margin-bottom:14px;">
+        <h3 style="font-size:0.92rem;">번역본 파일 업로드 (자동 챕터 분할)</h3>
+        <p style="font-size:0.78rem;">번역본(.txt / .md / .html)을 끌어오거나 클릭하면 챕터별로 저장되고 줄거리 요약도 자동 교체됩니다.</p>
+      </div>
+
+      <!-- Inline Translation Editor -->
+      <div class="editor-box" id="editorBox">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:0.9rem;">현재 챕터 번역본 직접 입력 / 붙여넣기</strong>
+          <span style="font-size:0.78rem; color:var(--text-muted);">Gemini나 구글 번역 결과를 붙여넣고 저장하세요.</span>
+        </div>
+        <textarea id="chapterTransTextarea" placeholder="여기에 한국어 번역본을 붙여넣거나 작성하세요..."></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="cancelChapterEditBtn" class="sm">취소</button>
+          <button id="saveChapterEditBtn" class="sm primary">💾 번역본 저장</button>
+        </div>
+      </div>
+
+      <div id="readerBody"></div>
+
+      <div style="display:flex; justify-content:space-between; margin-top:28px; padding-top:16px; border-top:1px solid var(--border);">
+        <button id="prevChapterBtn">← 이전 화</button>
+        <button onclick="window.scrollTo({top:0, behavior:'smooth'})">맨 위로</button>
+        <button id="nextChapterBtn" class="primary">다음 화 →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Edit / Add Work Modal -->
+<div class="modal-backdrop" id="workModal">
+  <div class="modal">
+    <h3 id="workModalTitle">작품 정보 편집</h3>
+    <div class="field">
+      <label>제목 (한국어 / 원제)</label>
+      <input type="text" id="mTitle" placeholder="예: 【LeoKing】 안전거리 (安全距离)" />
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>작가</label>
+        <input type="text" id="mAuthor" placeholder="예: under_theseaaaa" />
+      </div>
+      <div class="field">
+        <label>업로드 / 발행일</label>
+        <input type="date" id="mDate" />
+      </div>
+    </div>
+    <div class="field">
+      <label>원문 링크 (URL)</label>
+      <input type="url" id="mUrl" placeholder="https://archiveofourown.org/works/..." />
+    </div>
+    <div class="field">
+      <label>언어 / 구분</label>
+      <input type="text" id="mLang" placeholder="예: 중국어 간체, 중국어 번체, 직접 등록" />
+    </div>
+    <div class="field">
+      <label>주요 키워드 / 태그 (쉼표로 구분)</label>
+      <input type="text" id="mTags" placeholder="예: LeoKing, 남돌설정, 앙숙, 파트너, M/M" />
+    </div>
+    <div class="field">
+      <label>주요 줄거리 요약</label>
+      <textarea id="mSummary" rows="3" placeholder="목록에 표시될 핵심 줄거리나 메모를 적어주세요."></textarea>
+    </div>
+    <div class="field" id="mFullTransField">
+      <label>전체 번역본 업로드 (선택 · 챕터 자동 분할 지원)</label>
+      <div class="upload-box" id="mTransDropBox" style="padding:14px 12px; margin-bottom:6px;">
+        <h3 style="font-size:0.9rem;">번역본 파일 업로드 (.txt / .md / .html)</h3>
+        <p style="font-size:0.76rem;">파일을 여기로 끌어오거나 클릭해 선택하세요.</p>
+        <input type="file" id="mTransFileInput" accept=".txt,.md,.html,.htm" style="display:none;" />
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span id="mTransFileStatus" style="font-size:0.76rem; color:var(--text-muted);"></span>
+        <button type="button" id="mToggleTextBtn" class="sm">✏️ 텍스트 직접 입력</button>
+      </div>
+      <textarea id="mFullTrans" rows="5" style="display:none; margin-top:6px;" placeholder="번역본 전체를 챕터 구분 없이 여기에 한 번에 붙여넣으세요..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button id="closeWorkModalBtn">취소</button>
+      <button id="saveWorkModalBtn" class="primary">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Backup Modal -->
+<div class="modal-backdrop" id="backupModal">
+  <div class="modal">
+    <h3>💾 서재 백업 및 복원</h3>
+    <p style="font-size:0.85rem; color:var(--text-muted); line-height:1.5;">
+      저장하신 모든 작품·원문 링크·줄거리 요약·수동 번역본은 현재 브라우저에 보관됩니다.
+      PC와 스마트폰 간에 옮기거나 안전하게 보관하려면 JSON 파일로 백업해 두세요.
+    </p>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+      <button id="exportBackupBtn" class="primary" style="justify-content:center;">⬇️ 전체 서재 JSON 백업 다운로드</button>
+      <label class="btn" style="justify-content:center;">
+        ⬆️ JSON 백업 파일 불러오기
+        <input type="file" id="importBackupInput" accept=".json" style="display:none;" />
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button id="closeBackupBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Dictionary Modal -->
+<div class="modal-backdrop" id="dictModal">
+  <div class="modal">
+    <h3>📖 한·중 자동 번역 단어장</h3>
+    <p style="font-size:0.82rem; color:var(--text-muted); line-height:1.45;">
+      AO3 원문 HTML을 업로드할 때 제목·태그·요약에 포함된 중국어를 아래 사전 기준으로 자동 변환합니다.
+    </p>
+    <div id="dictList" style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+    <div style="display:flex; gap:6px; margin-top:4px;">
+      <input type="text" id="dictZhInput" placeholder="중국어 (예: 炮友)" />
+      <input type="text" id="dictKoInput" placeholder="한국어 (예: 파트너)" />
+      <button id="dictAddBtn" class="primary sm" style="white-space:nowrap;">추가</button>
+    </div>
+    <div class="modal-actions">
+      <button id="closeDictBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cloud Sync (Firebase Firestore) Modal -->
+<div class="modal-backdrop" id="cloudModal">
+  <div class="modal">
+    <h3>☁️ Firebase 실시간 클라우드 동기화</h3>
+    <p style="font-size:0.82rem; color:var(--text-muted); line-height:1.5;">
+      복사해 두신 <code>firebaseConfig</code> 코드 전체(또는 <code>{ ... }</code> 부분)를 아래에 붙여넣고 저장하세요.
+      PC와 스마트폰에 각각 1번씩만 입력해 두고 상단 <strong>🔑 Google 로그인</strong>을 하시면, 본인 계정으로 로그인된 기기에서만 작품 목록·번역본·단어장이 실시간 동기화됩니다.
+    </p>
+    <div id="cloudStatusBadge" style="font-size:0.8rem; padding:6px 10px; border-radius:8px; background:var(--surface-2); color:var(--text-muted);">
+      현재 상태: 연결되지 않음 (로컬 저장 모드)
+    </div>
+    <div class="field">
+      <label>firebaseConfig 붙여넣기</label>
+      <textarea id="firebaseConfigInput" rows="7" placeholder="const firebaseConfig = {
+  apiKey: &quot;...&quot;,
+  authDomain: &quot;...&quot;,
+  projectId: &quot;...&quot;,
+  ...
+};" style="font-family:monospace; font-size:0.8rem;"></textarea>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <button id="cloudDisconnectBtn" class="danger sm">연결 해제</button>
+      <div style="display:flex; gap:8px;">
+        <button id="closeCloudBtn">닫기</button>
+        <button id="saveCloudBtn" class="primary">저장 및 연결</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const DB_KEY = 'fanfic_library_v12_data';
+
+  const DICT_KEY = 'fanfic_library_v7_dict';
+  const DEFAULT_DICT = [
+    { zh: '安全距离', ko: '안전거리' },
+    { zh: '枷鎖', ko: '족쇄' },
+    { zh: '枷锁', ko: '족쇄' },
+    { zh: '煙灰 | Ash (TV 2026) RPF', ko: '연회(煙灰)' },
+    { zh: '煙灰 | Ash (TV 2026)', ko: '연회(煙灰)' },
+    { zh: '烟灰 - Fandom', ko: '연회(烟灰)' },
+    { zh: '烟灰', ko: '연회' },
+    { zh: 'LeoKing - Relationship', ko: 'LeoKing 커플링' },
+    { zh: 'LeoKing - Character', ko: 'LeoKing' },
+    { zh: '亿轩', ko: '억헌(정군걸)' },
+    { zh: '郑君杰', ko: '정군걸(Kingston)' },
+    { zh: '彭梓烨', ko: '팽자엽(Leo)' },
+    { zh: '炮友', ko: '파트너' },
+    { zh: '死对头队友是我的炮友', ko: '앙숙인 같은 팀 멤버가 내 파트너' },
+    { zh: '死对头', ko: '앙숙' },
+    { zh: '男团设定', ko: '남돌설정' },
+    { zh: '娱乐圈', ko: '연예계' },
+    { zh: '同居', ko: '동거' },
+    { zh: '破镜重圆', ko: '재회' },
+    { zh: '双向暗恋', ko: '쌍방짝사랑' },
+    { zh: '暗恋', ko: '짝사랑' },
+    { zh: '甜文', ko: '달달물' },
+    { zh: '虐文', ko: '피폐/찌통물' },
+    { zh: 'he', ko: '해피엔딩' },
+    { zh: 'be', ko: '배드엔딩' }
+  ];
+
+  let userDict = [];
+  function loadDict() {
+    try {
+      const raw = localStorage.getItem(DICT_KEY);
+      userDict = raw ? JSON.parse(raw) : [...DEFAULT_DICT];
+    } catch {
+      userDict = [...DEFAULT_DICT];
+    }
+  }
+  function saveDict() {
+    localStorage.setItem(DICT_KEY, JSON.stringify(userDict));
+    if (typeof pushDictToCloud === 'function') pushDictToCloud();
+  }
+
+  // Translate title/tag/summary using user dictionary (longest match first)
+  function translateWithDict(str) {
+    if (!str) return '';
+    let out = String(str);
+    const sorted = [...userDict].sort((a, b) => b.zh.length - a.zh.length);
+    for (const item of sorted) {
+      if (!item.zh) continue;
+      if (out === item.zh) return item.ko;
+      if (out.includes(item.zh)) {
+        out = out.split(item.zh).join(item.ko);
+      }
+    }
+    return out;
+  }
+
+  function formatTitleWithKo(rawTitle) {
+    if (!rawTitle) return '';
+    // If title has leading bracket like 【LeoKing】安全距离, format as 【LeoKing】 안전거리 (安全距离)
+    const m = rawTitle.match(/^((?:【[^】]+】|\[[^\]]+\])\s*)(.+)$/);
+    if (m) {
+      const prefix = m[1].trim();
+      const bodyOrig = m[2].trim();
+      const bodyKo = translateWithDict(bodyOrig);
+      if (bodyKo !== bodyOrig) {
+        return `${prefix} ${bodyKo} (${bodyOrig})`;
+      }
+      return `${prefix}${bodyOrig}`;
+    }
+    const trans = translateWithDict(rawTitle);
+    return trans !== rawTitle ? `${trans} (${rawTitle})` : rawTitle;
+  }
+
+  // Extract a clean Korean summary from an uploaded full translation text
+  function generateKoreanSummary(fullText) {
+    const clean = (fullText || '').replace(/\r\n/g, '\n').trim();
+    if (!clean) return '';
+
+    // 1. Check for explicit summary line: 줄거리:, 요약:, Summary:
+    const expMatch = clean.match(/(?:^|\n)\s*(?:줄거리|요약|내용\s*요약|Summary)\s*[:：]\s*([^\n]+(?:\n[^\n]{1,120})?)/i);
+    if (expMatch && expMatch[1].trim()) {
+      return expMatch[1].trim().slice(0, 140);
+    }
+
+    // 2. Otherwise pick meaningful Korean body sentences (skip headings like Chapter 1, 1화)
+    const lines = clean
+      .split(/\n+/)
+      .map(l => l.trim())
+      .filter(l => l.length >= 18)
+      .filter(l => !/^(?:#{1,4}\s*)?(?:\[?\s*(?:Chapter|Ch\.?)\s*\d+|제\s*\d+\s*[화장편]|\d+\s*화|작가\s*후기|끝|END)/i.test(l));
+
+    if (!lines.length) return '';
+    // Keep only lines containing Hangul
+    const koLines = lines.filter(l => /[가-힣]/.test(l));
+    const picked = (koLines.length ? koLines : lines).slice(0, 2).join(' ');
+    return picked.length > 130 ? picked.slice(0, 130).trim() + '…' : picked;
+  }
+
+  function renderDictList() {
+    const el = document.getElementById('dictList');
+    if (!userDict.length) {
+      el.innerHTML = '<p style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:12px;">등록된 단어가 없습니다.</p>';
+      return;
+    }
+    el.innerHTML = userDict.map((item, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; border-radius:8px; background:var(--surface-2); font-size:0.84rem;">
+        <span><strong>${esc(item.zh)}</strong> → ${esc(item.ko)}</span>
+        <button class="sm danger" style="padding:2px 7px; font-size:0.74rem;" onclick="removeDictItem(${idx})">삭제</button>
+      </div>
+    `).join('');
+  }
+
+  window.removeDictItem = function(idx) {
+    userDict.splice(idx, 1);
+    saveDict();
+    renderDictList();
+  };
+
+
+  // Dictionary Modal Events
+  document.getElementById('dictBtn').addEventListener('click', () => {
+    renderDictList();
+    document.getElementById('dictModal').classList.add('open');
+  });
+  document.getElementById('closeDictBtn').addEventListener('click', () => {
+    document.getElementById('dictModal').classList.remove('open');
+  });
+  document.getElementById('dictAddBtn').addEventListener('click', () => {
+    const zh = document.getElementById('dictZhInput').value.trim();
+    const ko = document.getElementById('dictKoInput').value.trim();
+    if (!zh || !ko) { showToast('중국어와 한국어를 모두 입력해 주세요.'); return; }
+    const existing = userDict.find(d => d.zh === zh);
+    if (existing) existing.ko = ko;
+    else userDict.unshift({ zh, ko });
+    saveDict();
+    document.getElementById('dictZhInput').value = '';
+    document.getElementById('dictKoInput').value = '';
+    renderDictList();
+    showToast(`"${zh} → ${ko}" 단어장에 추가됨`);
+  });
+
+  // Init dict
+  loadDict();
+
+
+  let works = [];
+  let viewMode = 'card';
+  let currentWorkId = null;
+  let currentChapterIdx = 0;
+  let editingWorkId = null;
+  let fontSize = 17;
+  let themeIdx = 0;
+  const themes = ['light', 'sepia', 'dark'];
+
+  const SAMPLE_WORK = {
+    id: 'sample-leoking-v4',
+    titleKo: '【LeoKing】 안전거리 (安全距离)',
+    author: 'under_theseaaaa',
+    published: '2026-11-30',
+    sourceUrl: 'https://archiveofourown.org/works/97038921',
+    lang: '중국어 간체',
+    summaryKo: '겉으로는 앙숙인 보이그룹 멤버 두 사람이 남몰래 파트너 관계를 이어가다 벌어지는 이야기',
+    tags: ['LeoKing', '亿轩(정군걸)', '彭梓烨(Leo)', '남돌설정', 'M/M'],
+    chapters: [
+      {
+        title: 'Chapter 1',
+        original: '舞台中央的聚光灯打下来，热浪烤得人后颈发烫。\n\nLeo在舞台最左侧，胸口还因为刚的热舞而起伏着，指尖还残留着动作的微颤。隔着三个队友开外的Kingston接过主持人递来的麦克风，侧脸对着主摄像机，微抬下巴调整出最好看的角度。',
+        translated: '무대 중앙의 스포트라이트가 쏟아져 내리며, 후끈한 열기가 목덜미를 뜨겁게 달궜다.\n\n레오(Leo)는 무대 맨 왼쪽에 선 채 방금 끝난 격렬한 안무 탓에 가쁘게 숨을 몰아쉬고 있었고, 손끝에는 아직 동작의 미세한 떨림이 남아 있었다. 멤버 세 명 너머에 서 있던 킹스턴(Kingston)은 진행자가 건넨 마이크를 넘겨받더니 메인 카메라를 향해 옆얼굴을 비추며 턱을 살짝 들어 가장 완벽한 각도를 잡았다.'
+      }
+    ]
+  };
+
+  function showToast(msg, ms = 2800) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), ms);
+  }
+
+  function loadWorks() {
+    try {
+      const raw = localStorage.getItem(DB_KEY);
+      if (!raw) {
+        works = [SAMPLE_WORK];
+        saveWorks();
+      } else {
+        works = JSON.parse(raw);
+      }
+    } catch {
+      works = [SAMPLE_WORK];
+    }
+  }
+
+  function saveWorks() {
+    try {
+      localStorage.setItem(DB_KEY, JSON.stringify(works));
+      if (typeof pushWorksToCloud === 'function') pushWorksToCloud();
+    } catch {
+      showToast('브라우저 저장 공간이 부족합니다. 백업 후 오래된 작품을 정리해 주세요.');
+    }
+  }
+
+  function esc(str = '') {
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[m]));
+  }
+
+  function detectChineseVariant(text) {
+    const sCount = (text.match(/[国这来个为说时们发会着没过还样对]/g) || []).length;
+    const tCount = (text.match(/[國這來個為說時們發會著沒過還樣對]/g) || []).length;
+    if (sCount > tCount) return '중국어 간체';
+    if (tCount > sCount) return '중국어 번체';
+    return '중국어';
+  }
+
+  function parseAO3Html(htmlText, filename) {
+    const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+    const rawTitle = doc.querySelector('.meta h1')?.textContent.trim()
+      || doc.querySelector('title')?.textContent.trim()
+      || filename.replace(/\.html?$/i, '');
+    const titleKo = formatTitleWithKo(rawTitle);
+    const author = doc.querySelector('.byline a')?.textContent.trim() || '작자 미상';
+
+    // Extract original AO3 URL from preface
+    let sourceUrl = '';
+    const prefLinks = doc.querySelectorAll('#preface a[href*="archiveofourown.org/works/"]');
+    if (prefLinks.length > 0) sourceUrl = prefLinks[0].getAttribute('href') || '';
+
+    const tags = [];
+    doc.querySelectorAll('dl.tags dt').forEach(dt => {
+      const label = dt.textContent.trim();
+      const dd = dt.nextElementSibling;
+      if (!dd) return;
+      if (/(Relationship|Characters|Additional Tags|Fandoms|Category)/i.test(label)) {
+        dd.querySelectorAll('a').forEach(a => {
+          const tRaw = a.textContent.trim();
+          const t = translateWithDict(tRaw);
+          if (t && !tags.includes(t)) tags.push(t);
+        });
+      }
+    });
+
+    const statsText = doc.querySelector('dl.tags')?.textContent || '';
+    const pubMatch = statsText.match(/Published:\s*(\d{4}-\d{2}-\d{2})/);
+    const published = pubMatch ? pubMatch[1] : new Date().toISOString().slice(0, 10);
+    const rawSummary = doc.querySelector('#preface blockquote.userstuff')?.textContent.trim() || '';
+    const summaryKo = translateWithDict(rawSummary);
+
+    const chapters = [];
+    const chapterMetaList = doc.querySelectorAll('#chapters .meta.group');
+    if (chapterMetaList.length > 0) {
+      chapterMetaList.forEach((meta, idx) => {
+        const chTitle = meta.querySelector('h2.heading')?.textContent.trim() || `Chapter ${idx + 1}`;
+        let el = meta.nextElementSibling;
+        let contentDiv = null;
+        while (el) {
+          if (el.classList && el.classList.contains('userstuff')) {
+            contentDiv = el;
+            break;
+          }
+          if (el.classList && el.classList.contains('meta')) break;
+          el = el.nextElementSibling;
+        }
+        if (contentDiv) {
+          const ps = Array.from(contentDiv.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean);
+          chapters.push({
+            title: chTitle,
+            original: ps.length ? ps.join('\n\n') : contentDiv.textContent.trim(),
+            translated: ''
+          });
+        }
+      });
+    } else {
+      const single = doc.querySelector('#chapters .userstuff');
+      if (single) {
+        const ps = Array.from(single.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean);
+        chapters.push({
+          title: 'Chapter 1',
+          original: ps.length ? ps.join('\n\n') : single.textContent.trim(),
+          translated: ''
+        });
+      }
+    }
+
+    const lang = detectChineseVariant((chapters[0]?.original || '').slice(0, 2000));
+    return {
+      id: 'work-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      titleKo,
+      author,
+      published,
+      sourceUrl,
+      lang,
+      summaryKo,
+      tags: tags.slice(0, 8),
+      chapters: chapters.length ? chapters : [{ title: 'Chapter 1', original: '', translated: '' }]
+    };
+  }
+
+  function renderLibrary() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const sortBy = document.getElementById('sortSelect').value;
+
+    let filtered = works.filter(w => {
+      if (!q) return true;
+      const hay = [w.titleKo, w.author, w.summaryKo, w.lang, ...(w.tags || [])].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'author') return (a.author || '').localeCompare(b.author || '');
+      if (sortBy === 'title') return (a.titleKo || '').localeCompare(b.titleKo || '');
+      return (b.published || '').localeCompare(a.published || '');
+    });
+
+    document.getElementById('countLabel').textContent = `총 ${filtered.length}작품 소장 중`;
+    const container = document.getElementById('libraryContainer');
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state">조건에 맞는 작품이 없습니다.</div>`;
+      return;
+    }
+
+    if (viewMode === 'card') {
+      container.innerHTML = `<div class="cards-grid">${filtered.map(w => {
+        const doneCount = (w.chapters || []).filter(c => c.translated && c.translated.trim()).length;
+        return `
+        <div class="card">
+          <div class="card-top">
+            <span class="lang-pill">${esc(w.lang || '작품')}</span>
+            <span>${esc(w.published || '')}</span>
+          </div>
+          <div class="card-title" onclick="openReader('${w.id}')">${esc(w.titleKo)}</div>
+          <div class="card-sub">by ${esc(w.author || '작자 미상')} · 번역 ${doneCount}/${w.chapters.length}화</div>
+          <div class="card-summary">${esc(w.summaryKo || '줄거리 요약 없음 (편집에서 추가 가능)')}</div>
+          <div class="tags">${(w.tags || []).slice(0, 5).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
+          <div class="card-footer">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="sm primary" onclick="openReader('${w.id}')">읽기</button>
+              ${w.sourceUrl ? `<a class="btn sm" href="${esc(w.sourceUrl)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>` : ''}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="sm" onclick="openWorkModal('${w.id}')">편집</button>
+              <button class="sm danger" onclick="deleteWork('${w.id}')">삭제</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    } else {
+      container.innerHTML = `<div class="table-wrap"><table>
+        <thead>
+          <tr>
+            <th>업로드일</th>
+            <th>제목 / 줄거리 요약</th>
+            <th>작가</th>
+            <th>키워드</th>
+            <th>원문</th>
+            <th>관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(w => `
+            <tr>
+              <td style="white-space:nowrap;">${esc(w.published || '')}</td>
+              <td>
+                <strong style="cursor:pointer;" onclick="openReader('${w.id}')">${esc(w.titleKo)}</strong>
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${esc((w.summaryKo || '').slice(0, 70))}</div>
+              </td>
+              <td style="white-space:nowrap;">${esc(w.author || '')}</td>
+              <td><div class="tags">${(w.tags || []).slice(0, 4).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div></td>
+              <td style="white-space:nowrap;">
+                ${w.sourceUrl ? `<a class="btn sm" href="${esc(w.sourceUrl)}" target="_blank" rel="noopener noreferrer">링크 ↗</a>` : '-'}
+              </td>
+              <td style="white-space:nowrap;">
+                <button class="sm primary" onclick="openReader('${w.id}')">읽기</button>
+                <button class="sm" onclick="openWorkModal('${w.id}')">편집</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table></div>`;
+    }
+  }
+
+  window.openReader = function(id) {
+    currentWorkId = id;
+    currentChapterIdx = 0;
+    document.getElementById('editorBox').classList.remove('open');
+    document.getElementById('libraryView').style.display = 'none';
+    document.getElementById('readerView').style.display = 'block';
+    renderReader();
+    window.scrollTo({ top: 0 });
+  };
+
+  function renderReader() {
+    const work = works.find(w => w.id === currentWorkId);
+    if (!work) return;
+    const ch = work.chapters[currentChapterIdx];
+    const mode = document.getElementById('modeSelect').value;
+
+    document.getElementById('readerTitle').textContent = `${work.titleKo} — ${ch.title}`;
+    document.getElementById('readerMeta').textContent = `${work.author} · ${work.lang || ''} · ${work.published || ''}`;
+    document.getElementById('readerTags').innerHTML = (work.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('');
+    document.getElementById('readerStatus').textContent = ch.translated && ch.translated.trim() ? '번역본 저장됨 ✓' : '번역본 없음';
+
+    const linkBtn = document.getElementById('sourceLinkBtn');
+    if (work.sourceUrl) {
+      linkBtn.href = work.sourceUrl;
+      linkBtn.style.display = 'inline-flex';
+    } else {
+      linkBtn.style.display = 'none';
+    }
+
+    const chSel = document.getElementById('chapterSelect');
+    chSel.innerHTML = work.chapters.map((c, i) =>
+      `<option value="${i}" ${i === currentChapterIdx ? 'selected' : ''}>${esc(c.title)} ${c.translated && c.translated.trim() ? '✓' : ''}</option>`
+    ).join('');
+
+    const bodyEl = document.getElementById('readerBody');
+    const toPs = text => text.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g,'<br/>')}</p>`).join('');
+
+    if (mode === 'orig') {
+      bodyEl.innerHTML = ch.original
+        ? `<div class="prose">${toPs(ch.original)}</div>`
+        : `<div class="empty-state">저장된 원문이 없습니다. 상단의 [원문 링크]로 확인하거나 [번역본 입력/수정]을 눌러주세요.</div>`;
+    } else if (mode === 'split') {
+      const leftHtml = ch.original ? toPs(ch.original) : '<p style="color:var(--text-muted);">원문 없음</p>';
+      const rightHtml = ch.translated && ch.translated.trim()
+        ? toPs(ch.translated)
+        : `<div class="empty-state">아직 번역본이 없습니다.<br/><button class="primary sm" style="margin-top:10px;" onclick="openChapterEditor()">✏️ 번역본 붙여넣기</button></div>`;
+      bodyEl.innerHTML = `<div class="split-view"><div class="prose" style="color:var(--text-muted);">${leftHtml}</div><div class="prose">${rightHtml}</div></div>`;
+    } else {
+      if (ch.translated && ch.translated.trim()) {
+        bodyEl.innerHTML = `<div class="prose">${toPs(ch.translated)}</div>`;
+      } else {
+        bodyEl.innerHTML = `<div class="empty-state">
+          <p>아직 저장된 번역본이 없습니다.</p>
+          <button class="primary" style="margin-top:12px;" onclick="openChapterEditor()">✏️ 번역본 붙여넣기 / 작성하기</button>
+        </div>`;
+      }
+    }
+
+    document.getElementById('prevChapterBtn').disabled = currentChapterIdx === 0;
+    document.getElementById('nextChapterBtn').disabled = currentChapterIdx >= work.chapters.length - 1;
+  }
+
+  window.openChapterEditor = function() {
+    const work = works.find(w => w.id === currentWorkId);
+    if (!work) return;
+    const ch = work.chapters[currentChapterIdx];
+    document.getElementById('chapterTransTextarea').value = ch.translated || '';
+    document.getElementById('editorBox').classList.add('open');
+    document.getElementById('chapterTransTextarea').focus();
+  };
+
+  window.openWorkModal = function(id = null) {
+    editingWorkId = id;
+    const isNew = !id;
+    document.getElementById('workModalTitle').textContent = isNew ? '새 작품·번역본 직접 등록' : '작품 정보 편집';
+    const w = isNew ? null : works.find(x => x.id === id);
+
+    document.getElementById('mTitle').value = w ? (w.titleKo || '') : '';
+    document.getElementById('mAuthor').value = w ? (w.author || '') : '';
+    document.getElementById('mDate').value = w ? (w.published || '') : new Date().toISOString().slice(0, 10);
+    document.getElementById('mUrl').value = w ? (w.sourceUrl || '') : '';
+    document.getElementById('mLang').value = w ? (w.lang || '') : '중국어 간체';
+    document.getElementById('mTags').value = w ? (w.tags || []).join(', ') : '';
+    document.getElementById('mSummary').value = w ? (w.summaryKo || '') : '';
+    const fullTransField = document.getElementById('mFullTransField');
+    if (isNew) {
+      fullTransField.style.display = 'flex';
+      document.getElementById('mFullTrans').value = '';
+      document.getElementById('mFullTrans').style.display = 'none';
+      document.getElementById('mTransFileStatus').textContent = '';
+    } else {
+      fullTransField.style.display = 'none';
+    }
+    document.getElementById('workModal').classList.add('open');
+  };
+
+  window.deleteWork = function(id) {
+    if (!confirm('이 작품을 서재에서 삭제할까요?')) return;
+    works = works.filter(w => w.id !== id);
+    saveWorks();
+    renderLibrary();
+    showToast('작품이 삭제되었습니다.');
+  };
+
+  // File Upload
+  async function handleFiles(fileList) {
+    for (const file of fileList) {
+      const text = await file.text();
+      const work = parseAO3Html(text, file.name);
+      works.unshift(work);
+      saveWorks();
+      renderLibrary();
+      showToast(`"${work.titleKo}" 추가 완료! (${work.chapters.length}화)`);
+    }
+  }
+
+  // Event Listeners
+  const uploadBox = document.getElementById('uploadBox');
+  const fileInput = document.getElementById('fileInput');
+  uploadBox.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    if (e.target.files.length) handleFiles(e.target.files);
+    e.target.value = '';
+  });
+  uploadBox.addEventListener('dragover', e => { e.preventDefault(); uploadBox.classList.add('dragover'); });
+  uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('dragover'));
+  uploadBox.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadBox.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+
+  document.getElementById('newWorkBtn').addEventListener('click', () => openWorkModal(null));
+  document.getElementById('searchInput').addEventListener('input', renderLibrary);
+  document.getElementById('sortSelect').addEventListener('change', renderLibrary);
+
+  document.getElementById('cardViewBtn').addEventListener('click', () => {
+    viewMode = 'card';
+    document.getElementById('cardViewBtn').classList.add('primary');
+    document.getElementById('tableViewBtn').classList.remove('primary');
+    renderLibrary();
+  });
+  document.getElementById('tableViewBtn').addEventListener('click', () => {
+    viewMode = 'table';
+    document.getElementById('tableViewBtn').classList.add('primary');
+    document.getElementById('cardViewBtn').classList.remove('primary');
+    renderLibrary();
+  });
+
+  function goHome() {
+    document.getElementById('readerView').style.display = 'none';
+    document.getElementById('libraryView').style.display = 'block';
+    renderLibrary();
+  }
+  document.getElementById('goHomeBtn').addEventListener('click', goHome);
+  document.getElementById('backBtn').addEventListener('click', goHome);
+
+  document.getElementById('chapterSelect').addEventListener('change', e => {
+    currentChapterIdx = Number(e.target.value);
+    document.getElementById('editorBox').classList.remove('open');
+    renderReader();
+    window.scrollTo({ top: 0 });
+  });
+  document.getElementById('modeSelect').addEventListener('change', renderReader);
+  document.getElementById('prevChapterBtn').addEventListener('click', () => {
+    if (currentChapterIdx > 0) {
+      currentChapterIdx--;
+      document.getElementById('editorBox').classList.remove('open');
+      renderReader();
+      window.scrollTo({ top: 0 });
+    }
+  });
+  document.getElementById('nextChapterBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (w && currentChapterIdx < w.chapters.length - 1) {
+      currentChapterIdx++;
+      document.getElementById('editorBox').classList.remove('open');
+      renderReader();
+      window.scrollTo({ top: 0 });
+    }
+  });
+
+  document.getElementById('toggleEditChapterBtn').addEventListener('click', () => {
+    const box = document.getElementById('editorBox');
+    if (box.classList.contains('open')) box.classList.remove('open');
+    else openChapterEditor();
+  });
+  document.getElementById('cancelChapterEditBtn').addEventListener('click', () => {
+    document.getElementById('editorBox').classList.remove('open');
+  });
+  document.getElementById('saveChapterEditBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    w.chapters[currentChapterIdx].translated = document.getElementById('chapterTransTextarea').value;
+    saveWorks();
+    document.getElementById('editorBox').classList.remove('open');
+    renderReader();
+    showToast('번역본이 저장되었습니다!');
+  });
+
+  document.getElementById('addChapterBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    const nextNum = w.chapters.length + 1;
+    w.chapters.push({ title: `Chapter ${nextNum}`, original: '', translated: '' });
+    saveWorks();
+    currentChapterIdx = w.chapters.length - 1;
+    renderReader();
+    openChapterEditor();
+    showToast(`Chapter ${nextNum}가 추가되었습니다.`);
+  });
+
+  document.getElementById('googleTransBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    const text = (w.chapters[currentChapterIdx]?.original || '').slice(0, 4500);
+    window.open(`https://translate.google.com/?sl=zh-CN&tl=ko&text=${encodeURIComponent(text)}&op=translate`, '_blank');
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    const ch = w.chapters[currentChapterIdx];
+    const txt = ch.translated && ch.translated.trim() ? ch.translated : (ch.original || '');
+    navigator.clipboard.writeText(txt).then(() => {
+      showToast(ch.translated && ch.translated.trim() ? '번역본이 복사되었습니다.' : '원문이 복사되었습니다.');
+    }).catch(() => showToast('복사에 실패했습니다.'));
+  });
+
+  document.getElementById('fontMinusBtn').addEventListener('click', () => {
+    fontSize = Math.max(13, fontSize - 1);
+    document.documentElement.style.setProperty('--reader-font-size', fontSize + 'px');
+  });
+  document.getElementById('fontPlusBtn').addEventListener('click', () => {
+    fontSize = Math.min(24, fontSize + 1);
+    document.documentElement.style.setProperty('--reader-font-size', fontSize + 'px');
+  });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    themeIdx = (themeIdx + 1) % themes.length;
+    document.documentElement.setAttribute('data-theme', themes[themeIdx]);
+  });
+
+  // Work Modal Save
+  document.getElementById('closeWorkModalBtn').addEventListener('click', () => {
+    document.getElementById('workModal').classList.remove('open');
+  });
+  document.getElementById('saveWorkModalBtn').addEventListener('click', () => {
+    const titleKo = document.getElementById('mTitle').value.trim();
+    if (!titleKo) { showToast('제목을 입력해 주세요.'); return; }
+    const data = {
+      titleKo,
+      author: document.getElementById('mAuthor').value.trim() || '작자 미상',
+      published: document.getElementById('mDate').value || new Date().toISOString().slice(0, 10),
+      sourceUrl: document.getElementById('mUrl').value.trim(),
+      lang: document.getElementById('mLang').value.trim() || '작품',
+      tags: document.getElementById('mTags').value.split(',').map(s => s.trim()).filter(Boolean),
+      summaryKo: document.getElementById('mSummary').value.trim()
+    };
+    if (editingWorkId) {
+      const idx = works.findIndex(x => x.id === editingWorkId);
+      if (idx !== -1) works[idx] = { ...works[idx], ...data };
+      showToast('작품 정보가 수정되었습니다.');
+    } else {
+      const fullTrans = document.getElementById('mFullTrans').value.trim();
+      const splitChs = fullTrans ? splitTextIntoChapters(fullTrans) : [];
+      const chapters = splitChs.length
+        ? splitChs.map(c => ({ title: c.title, original: '', translated: c.translated }))
+        : [{ title: '전체 번역본', original: '', translated: '' }];
+      // Auto-fill Korean summary from full translation if user left summary empty or it's still mostly Chinese
+      if (fullTrans && (!data.summaryKo || !/[가-힣]/.test(data.summaryKo))) {
+        const autoSum = generateKoreanSummary(fullTrans);
+        if (autoSum) data.summaryKo = autoSum;
+      }
+      works.unshift({
+        id: 'work-' + Date.now(),
+        ...data,
+        chapters
+      });
+      showToast('새 작품이 등록되었습니다.');
+    }
+    saveWorks();
+    document.getElementById('workModal').classList.remove('open');
+    renderLibrary();
+  });
+
+  // Backup / Restore
+  document.getElementById('backupBtn').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.add('open');
+  });
+  document.getElementById('closeBackupBtn').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.remove('open');
+  });
+  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(works, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fanfic_library_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('백업 파일이 다운로드되었습니다.');
+  });
+  document.getElementById('importBackupInput').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (Array.isArray(parsed)) {
+        works = parsed;
+        saveWorks();
+        renderLibrary();
+        document.getElementById('backupModal').classList.remove('open');
+        showToast('백업 데이터를 불러왔습니다!');
+      } else {
+        showToast('올바른 백업 파일이 아닙니다.');
+      }
+    } catch {
+      showToast('JSON 파일을 읽는 데 실패했습니다.');
+    }
+    e.target.value = '';
+  });
+
+
+
+  // Helper: split a full translation text into chapters by common heading patterns
+  function splitTextIntoChapters(rawText) {
+    const text = (rawText || '').replace(/\r\n/g, '\n').trim();
+    if (!text) return [];
+
+    // Matches lines like: Chapter 1, CHAPTER 2, 제1화, 제 1 장, 1화, 01화, ## Chapter 1, [1화]
+    const headingRegex = /^(?:#{1,4}\s*)?(?:\[?\s*(?:Chapter|Ch\.?)\s*\d+[^\n]{0,40}\]?|\[?\s*제\s*\d+\s*[화장편][^\n]{0,40}\]?|\[?\s*\d+\s*화[^\n]{0,40}\]?)\s*$/gim;
+    const matches = [...text.matchAll(headingRegex)];
+
+    if (matches.length === 0) {
+      return [{ title: '전체 번역본', translated: text }];
+    }
+
+    const result = [];
+    // Include any preface text before the first heading if substantial
+    const firstStart = matches[0].index;
+    const beforeFirst = text.slice(0, firstStart).trim();
+
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const titleLine = m[0].replace(/^#{1,4}\s*/, '').trim();
+      const bodyStart = m.index + m[0].length;
+      const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : text.length;
+      let body = text.slice(bodyStart, bodyEnd).trim();
+      if (i === 0 && beforeFirst) {
+        body = beforeFirst + '\n\n' + body;
+      }
+      result.push({ title: titleLine, translated: body });
+    }
+    return result;
+  }
+
+  // Helper: extract plain text from uploaded translation file (.txt, .md, .html)
+  async function extractTranslationText(file) {
+    const raw = await file.text();
+    if (file.name.match(/\.html?$/i)) {
+      const doc = new DOMParser().parseFromString(raw, 'text/html');
+      const ps = Array.from(doc.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean);
+      return ps.length ? ps.join('\n\n') : (doc.body ? doc.body.innerText.trim() : raw);
+    }
+    return raw.trim();
+  }
+
+  // Modal bulk translation drag-and-drop & click upload
+  const mTransDropBox = document.getElementById('mTransDropBox');
+  const mTransFileInput = document.getElementById('mTransFileInput');
+  const mFullTransEl = document.getElementById('mFullTrans');
+  const mTransFileStatus = document.getElementById('mTransFileStatus');
+
+  async function loadModalTransFile(file) {
+    if (!file) return;
+    const text = await extractTranslationText(file);
+    mFullTransEl.value = text;
+    mTransFileStatus.textContent = `선택됨: ${file.name} (${text.length.toLocaleString()}자)`;
+    if (!document.getElementById('mTitle').value.trim()) {
+      document.getElementById('mTitle').value = file.name.replace(/\.(txt|md|html?)$/i, '');
+    }
+    showToast(`"${file.name}" 내용을 불러왔습니다.`);
+  }
+
+  mTransDropBox.addEventListener('click', () => mTransFileInput.click());
+  mTransDropBox.addEventListener('dragover', e => { e.preventDefault(); mTransDropBox.classList.add('dragover'); });
+  mTransDropBox.addEventListener('dragleave', () => mTransDropBox.classList.remove('dragover'));
+  mTransDropBox.addEventListener('drop', e => {
+    e.preventDefault();
+    mTransDropBox.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) loadModalTransFile(e.dataTransfer.files[0]);
+  });
+  mTransFileInput.addEventListener('change', e => {
+    if (e.target.files[0]) loadModalTransFile(e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('mToggleTextBtn').addEventListener('click', () => {
+    const isHidden = mFullTransEl.style.display === 'none' || !mFullTransEl.style.display;
+    mFullTransEl.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) mFullTransEl.focus();
+  });
+
+  // Reader bulk translation file upload (drag & drop or click)
+  async function handleReaderBulkTransFile(file) {
+    if (!file) return;
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    const text = await extractTranslationText(file);
+    if (!text) {
+      showToast('파일에서 텍스트를 찾지 못했습니다.');
+      return;
+    }
+    // Automatically replace card summary in Korean whenever full translation is uploaded
+    const autoSum = generateKoreanSummary(text);
+    if (autoSum) {
+      w.summaryKo = autoSum;
+    }
+    const splitChs = splitTextIntoChapters(text);
+    if (splitChs.length > 1 || (splitChs.length === 1 && splitChs[0].title !== '전체 번역본')) {
+      // Map each detected chapter into existing chapters by index (or append if more)
+      splitChs.forEach((sc, idx) => {
+        if (idx < w.chapters.length) {
+          w.chapters[idx].translated = sc.translated;
+          if (!w.chapters[idx].original && sc.title) {
+            w.chapters[idx].title = sc.title;
+          }
+        } else {
+          w.chapters.push({ title: sc.title || `Chapter ${idx + 1}`, original: '', translated: sc.translated });
+        }
+      });
+      currentChapterIdx = 0;
+      saveWorks();
+      document.getElementById('modeSelect').value = 'ko';
+      document.getElementById('editorBox').classList.remove('open');
+      renderReader();
+      showToast(`총 ${splitChs.length}개 챕터로 자동 분할되어 저장되었습니다!`);
+    } else {
+      const existingIdx = w.chapters.findIndex(c => c.title === '전체 번역본');
+      if (existingIdx !== -1) {
+        w.chapters[existingIdx].translated = text;
+        currentChapterIdx = existingIdx;
+      } else {
+        w.chapters.unshift({ title: '전체 번역본', original: '', translated: text });
+        currentChapterIdx = 0;
+      }
+      saveWorks();
+      document.getElementById('modeSelect').value = 'ko';
+      document.getElementById('editorBox').classList.remove('open');
+      renderReader();
+      showToast('챕터 구분 표시가 없어 [전체 번역본]으로 저장되었습니다.');
+    }
+  }
+
+  document.getElementById('bulkTransBtn').addEventListener('click', () => {
+    document.getElementById('bulkTransFileInput').click();
+  });
+  document.getElementById('bulkTransFileInput').addEventListener('change', async e => {
+    if (e.target.files[0]) await handleReaderBulkTransFile(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  const readerTransDropBox = document.getElementById('readerTransDropBox');
+  readerTransDropBox.addEventListener('click', () => {
+    document.getElementById('bulkTransFileInput').click();
+  });
+  readerTransDropBox.addEventListener('dragover', e => { e.preventDefault(); readerTransDropBox.classList.add('dragover'); });
+  readerTransDropBox.addEventListener('dragleave', () => readerTransDropBox.classList.remove('dragover'));
+  readerTransDropBox.addEventListener('drop', async e => {
+    e.preventDefault();
+    readerTransDropBox.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) await handleReaderBulkTransFile(e.dataTransfer.files[0]);
+  });
+
+
+  // ==================== Firebase Firestore Real-time Sync ====================
+  const FB_CONFIG_KEY = 'fanfic_library_v11_fb_config';
+  let fbDb = null;
+  let fbAuth = null;
+  let fbUser = null;
+  let fbUnsubWorks = null;
+  let fbUnsubDict = null;
+  let fbUnsubAuth = null;
+  let isRemoteUpdating = false;
+
+  function parseFirebaseConfigInput(rawText) {
+    if (!rawText) return null;
+    const match = rawText.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    let objStr = match[0];
+    // Safely convert JS object literal keys to JSON double-quoted keys
+    try {
+      return JSON.parse(objStr);
+    } catch {
+      try {
+        // Fallback: parse with Function (safe enough for user's own pasted config)
+        return (new Function('return ' + objStr))();
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  function updateCloudStatus(connected, msg = '') {
+    const badge = document.getElementById('cloudStatusBadge');
+    const btn = document.getElementById('cloudBtn');
+    if (connected) {
+      if (badge) {
+        badge.textContent = '현재 상태: 클라우드 실시간 동기화 중 ✓' + (msg ? ' · ' + msg : '');
+        badge.style.color = 'var(--success)';
+      }
+      if (btn) btn.textContent = '☁️ 동기화 중 ✓';
+    } else {
+      if (badge) {
+        badge.textContent = '현재 상태: 연결되지 않음 (로컬 저장 모드)' + (msg ? ' · ' + msg : '');
+        badge.style.color = 'var(--text-muted)';
+      }
+      if (btn) btn.textContent = '☁️ 클라우드 동기화';
+    }
+  }
+
+  function initFirebaseSync(config) {
+    if (!config || !config.apiKey || !config.projectId) return false;
+    if (typeof firebase === 'undefined' || !firebase.firestore) {
+      updateCloudStatus(false, 'Firebase SDK 로드 실패 (인터넷 연결 확인)');
+      return false;
+    }
+    try {
+      if (firebase.apps.length) {
+        firebase.app().delete().then(() => startFirebaseApp(config)).catch(() => startFirebaseApp(config));
+      } else {
+        startFirebaseApp(config);
+      }
+      return true;
+    } catch (e) {
+      console.error(e);
+      updateCloudStatus(false, '연결 오류: ' + e.message);
+      return false;
+    }
+  }
+
+  function updateAuthButton(user) {
+    const authBtn = document.getElementById('authBtn');
+    if (!authBtn) return;
+    if (user) {
+      const label = user.email ? user.email.split('@')[0] : '로그인됨';
+      authBtn.textContent = `👤 ${label} (로그아웃)`;
+      authBtn.title = `${user.email || ''} — 클릭하면 로그아웃합니다.`;
+    } else {
+      authBtn.textContent = '🔑 Google 로그인';
+      authBtn.title = 'Google 계정으로 로그인해 클라우드 동기화를 시작합니다.';
+    }
+  }
+
+  function attachFirestoreListeners() {
+    if (!fbDb) return;
+    if (fbUnsubWorks) fbUnsubWorks();
+    if (fbUnsubDict) fbUnsubDict();
+
+    // Real-time listener for works collection
+    const worksDocRef = fbDb.collection('fanfic_library').doc('works_v1');
+    fbUnsubWorks = worksDocRef.onSnapshot(snap => {
+      if (snap.exists) {
+        const data = snap.data();
+        if (Array.isArray(data.works)) {
+          isRemoteUpdating = true;
+          works = data.works;
+          try { localStorage.setItem(DB_KEY, JSON.stringify(works)); } catch {}
+          if (document.getElementById('libraryView').style.display !== 'none') {
+            renderLibrary();
+          } else if (currentWorkId) {
+            renderReader();
+          }
+          isRemoteUpdating = false;
+        }
+      } else if (works && works.length) {
+        // First time connecting: upload existing local works to cloud
+        worksDocRef.set({ works, updatedAt: Date.now() }).catch(console.error);
+      }
+      updateCloudStatus(true);
+    }, err => {
+      console.error(err);
+      updateCloudStatus(false, '권한 오류 (Google 로그인 또는 규칙 확인)');
+      showToast('Firestore 오류: ' + err.message);
+    });
+
+    // Real-time listener for dictionary
+    const dictDocRef = fbDb.collection('fanfic_library').doc('dict_v1');
+    fbUnsubDict = dictDocRef.onSnapshot(snap => {
+      if (snap.exists && Array.isArray(snap.data().dict)) {
+        isRemoteUpdating = true;
+        userDict = snap.data().dict;
+        localStorage.setItem(DICT_KEY, JSON.stringify(userDict));
+        if (document.getElementById('dictModal').classList.contains('open')) {
+          renderDictList();
+        }
+        isRemoteUpdating = false;
+      } else if (userDict && userDict.length) {
+        dictDocRef.set({ dict: userDict, updatedAt: Date.now() }).catch(console.error);
+      }
+    });
+  }
+
+  function startFirebaseApp(config) {
+    firebase.initializeApp(config);
+    fbDb = firebase.firestore();
+    fbAuth = firebase.auth ? firebase.auth() : null;
+
+    if (fbUnsubAuth) fbUnsubAuth();
+    if (fbAuth) {
+      fbUnsubAuth = fbAuth.onAuthStateChanged(user => {
+        fbUser = user;
+        updateAuthButton(user);
+        if (user) {
+          attachFirestoreListeners();
+        } else {
+          if (fbUnsubWorks) { fbUnsubWorks(); fbUnsubWorks = null; }
+          if (fbUnsubDict) { fbUnsubDict(); fbUnsubDict = null; }
+          updateCloudStatus(false, 'Google 로그인 필요');
+        }
+      });
+    } else {
+      attachFirestoreListeners();
+    }
+  }
+
+  function pushWorksToCloud() {
+    if (!fbDb || isRemoteUpdating) return;
+    fbDb.collection('fanfic_library').doc('works_v1').set({
+      works,
+      updatedAt: Date.now()
+    }).catch(err => {
+      console.error(err);
+      showToast('클라우드 저장 실패: ' + err.message);
+    });
+  }
+
+  function pushDictToCloud() {
+    if (!fbDb || isRemoteUpdating) return;
+    fbDb.collection('fanfic_library').doc('dict_v1').set({
+      dict: userDict,
+      updatedAt: Date.now()
+    }).catch(console.error);
+  }
+
+  // Modal events
+  document.getElementById('cloudBtn').addEventListener('click', () => {
+    const saved = localStorage.getItem(FB_CONFIG_KEY) || '';
+    document.getElementById('firebaseConfigInput').value = saved;
+    document.getElementById('cloudModal').classList.add('open');
+  });
+  document.getElementById('closeCloudBtn').addEventListener('click', () => {
+    document.getElementById('cloudModal').classList.remove('open');
+  });
+  document.getElementById('saveCloudBtn').addEventListener('click', () => {
+    const raw = document.getElementById('firebaseConfigInput').value.trim();
+    const cfg = parseFirebaseConfigInput(raw);
+    if (!cfg || !cfg.apiKey || !cfg.projectId) {
+      showToast('올바른 firebaseConfig 형식이 아닙니다. { ... } 전체를 붙여넣어 주세요.');
+      return;
+    }
+    localStorage.setItem(FB_CONFIG_KEY, raw);
+    const ok = initFirebaseSync(cfg);
+    if (ok) {
+      showToast('Firebase 클라우드 동기화가 연결되었습니다!');
+      document.getElementById('cloudModal').classList.remove('open');
+    }
+  });
+  document.getElementById('authBtn').addEventListener('click', async () => {
+    if (!fbAuth) {
+      showToast('먼저 ☁️ 클라우드 동기화에서 firebaseConfig를 저장해 주세요.');
+      document.getElementById('cloudModal').classList.add('open');
+      return;
+    }
+    if (fbUser) {
+      if (confirm(`${fbUser.email || '현재 계정'}에서 로그아웃할까요?`)) {
+        try {
+          await fbAuth.signOut();
+          showToast('로그아웃되었습니다.');
+        } catch (err) {
+          showToast('로그아웃 실패: ' + err.message);
+        }
+      }
+    } else {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        await fbAuth.signInWithPopup(provider);
+        showToast('Google 로그인 성공! 실시간 동기화를 시작합니다.');
+      } catch (err) {
+        console.error(err);
+        if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
+          try {
+            await fbAuth.signInWithRedirect(provider);
+          } catch (redirErr) {
+            showToast('로그인 오류: ' + redirErr.message);
+          }
+        } else {
+          showToast('로그인 실패: ' + err.message);
+        }
+      }
+    }
+  });
+
+  document.getElementById('cloudDisconnectBtn').addEventListener('click', () => {
+    localStorage.removeItem(FB_CONFIG_KEY);
+    if (fbUnsubWorks) { fbUnsubWorks(); fbUnsubWorks = null; }
+    if (fbUnsubDict) { fbUnsubDict(); fbUnsubDict = null; }
+    if (fbUnsubAuth) { fbUnsubAuth(); fbUnsubAuth = null; }
+    fbDb = null;
+    fbAuth = null;
+    fbUser = null;
+    updateAuthButton(null);
+    document.getElementById('firebaseConfigInput').value = '';
+    updateCloudStatus(false);
+    showToast('클라우드 동기화 연결이 해제되었습니다.');
+  });
+
+  // Init
+  loadWorks();
+  renderLibrary();
+  (function autoConnectCloud() {
+    const raw = localStorage.getItem(FB_CONFIG_KEY);
+    if (raw) {
+      const cfg = parseFirebaseConfigInput(raw);
+      if (cfg) initFirebaseSync(cfg);
+    }
+  })();
+</script>
+</body>
+</html>
