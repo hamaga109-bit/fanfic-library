@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v18 · 구글 번역 안정화)</title>
+  <title>나만의 팬픽션 서재 (v19 · 원문/번역 선택 복사)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -455,7 +455,7 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v18</span>
+      <span class="badge">v19</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
@@ -518,7 +518,8 @@
         <button id="fontPlusBtn" class="sm">A+</button>
         <a id="sourceLinkBtn" class="btn sm" target="_blank" rel="noopener noreferrer" style="display:none;">🔗 원문 링크</a>
         <button id="googleTransBtn" class="sm">🌐 구글 번역</button>
-        <button id="copyBtn" class="sm">📋 복사</button>
+        <button id="copyOrigBtn" class="sm">📋 원문 복사</button>
+        <button id="copyBtn" class="sm">📋 번역 복사</button>
         <button id="bulkTransBtn" class="sm">📄 번역본 올리기 (자동 챕터 분할)</button>
         <input type="file" id="bulkTransFileInput" accept=".txt,.md,.html,.htm" style="display:none;" />
         <button id="toggleEditChapterBtn" class="sm primary">✏️ 번역본 입력/수정</button>
@@ -673,7 +674,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v18_data';
+  const DB_KEY = 'fanfic_library_v19_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -1411,13 +1412,31 @@
     showToast('구글 번역 창을 열었습니다. 복사 후 붙여넣어 주세요.');
   });
 
+  document.getElementById('copyOrigBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    const ch = w.chapters[currentChapterIdx] || {};
+    const txt = ch.original || '';
+    if (!txt.trim()) {
+      showToast('복사할 원문이 없습니다.');
+      return;
+    }
+    navigator.clipboard.writeText(txt).then(() => {
+      showToast('원문이 복사되었습니다.');
+    }).catch(() => showToast('복사에 실패했습니다.'));
+  });
+
   document.getElementById('copyBtn').addEventListener('click', () => {
     const w = works.find(x => x.id === currentWorkId);
     if (!w) return;
-    const ch = w.chapters[currentChapterIdx];
-    const txt = ch.translated && ch.translated.trim() ? ch.translated : (ch.original || '');
+    const ch = w.chapters[currentChapterIdx] || {};
+    const txt = ch.translated || '';
+    if (!txt.trim()) {
+      showToast('복사할 번역본이 없습니다.');
+      return;
+    }
     navigator.clipboard.writeText(txt).then(() => {
-      showToast(ch.translated && ch.translated.trim() ? '번역본이 복사되었습니다.' : '원문이 복사되었습니다.');
+      showToast('번역본이 복사되었습니다.');
     }).catch(() => showToast('복사에 실패했습니다.'));
   });
 
