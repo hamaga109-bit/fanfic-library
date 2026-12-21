@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v17 · 독서·편집 편의성 강화)</title>
+  <title>나만의 팬픽션 서재 (v18 · 구글 번역 안정화)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -455,7 +455,7 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v17</span>
+      <span class="badge">v18</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
@@ -673,7 +673,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v17_data';
+  const DB_KEY = 'fanfic_library_v18_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -1407,8 +1407,8 @@
   document.getElementById('googleTransBtn').addEventListener('click', () => {
     const w = works.find(x => x.id === currentWorkId);
     if (!w) return;
-    const text = (w.chapters[currentChapterIdx]?.original || '').slice(0, 4500);
-    window.open(`https://translate.google.com/?sl=zh-CN&tl=ko&text=${encodeURIComponent(text)}&op=translate`, '_blank');
+    window.open('https://translate.google.com/?sl=zh-CN&tl=ko&op=translate', '_blank', 'noopener,noreferrer');
+    showToast('구글 번역 창을 열었습니다. 복사 후 붙여넣어 주세요.');
   });
 
   document.getElementById('copyBtn').addEventListener('click', () => {
