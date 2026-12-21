@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v20 · 연재중/완결 구분)</title>
+  <title>나만의 팬픽션 서재 (v21 · 단어장·연재상태 개선)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -467,7 +467,7 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v20</span>
+      <span class="badge">v21</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
@@ -696,7 +696,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v20_data';
+  const DB_KEY = 'fanfic_library_v21_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -758,6 +758,21 @@
 
   function formatTitleWithKo(rawTitle) {
     if (!rawTitle) return '';
+    // If already formatted with trailing original in parentheses like "안전거리 (安全距离)",
+    // only update the Korean part or leave untouched to prevent repeated duplication
+    const alreadyFormatted = rawTitle.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+    if (alreadyFormatted && /[가-힣]/.test(alreadyFormatted[1])) {
+      const lead = alreadyFormatted[1].trim();
+      const origInParen = alreadyFormatted[2].trim();
+      const reTrans = translateWithDict(origInParen);
+      if (reTrans !== origInParen) {
+        const prefixMatch = lead.match(/^((?:【[^】]+】|\[[^\]]+\])\s*)/);
+        const prefix = prefixMatch ? prefixMatch[1].trim() + ' ' : '';
+        return `${prefix}${reTrans} (${origInParen})`;
+      }
+      return rawTitle;
+    }
+
     // If title has leading bracket like 【LeoKing】安全距离, format as 【LeoKing】 안전거리 (安全距离)
     const m = rawTitle.match(/^((?:【[^】]+】|\[[^\]]+\])\s*)(.+)$/);
     if (m) {
@@ -829,22 +844,26 @@
   });
   document.getElementById('dictApplyAllBtn').addEventListener('click', () => {
     if (!works.length) return;
-    if (!confirm('등록된 단어장으로 기존 작품의 제목·태그·줄거리 요약을 일괄 변환할까요?')) return;
+    if (!confirm('현재 단어장 기준으로 기존 작품의 제목·태그·줄거리 요약을 최신 상태로 한 번 적용할까요?')) return;
     let changed = 0;
     works.forEach(w => {
-      const nextTitle = formatTitleWithKo(w.titleKo || '');
-      const nextSummary = translateWithDict(w.summaryKo || '');
-      const nextTags = (w.tags || []).map(t => translateWithDict(t));
+      const baseTitle = w.rawTitle || w.titleKo || '';
+      const nextTitle = formatTitleWithKo(baseTitle);
+      const baseSummary = w.rawSummary && !/[가-힣]/.test(w.summaryKo || '') ? w.rawSummary : (w.summaryKo || '');
+      const nextSummary = translateWithDict(baseSummary);
+      const baseTags = Array.isArray(w.rawTags) && w.rawTags.length ? w.rawTags : (w.tags || []);
+      const nextTags = [...new Set(baseTags.map(t => translateWithDict(t)).filter(Boolean))];
       if (nextTitle !== w.titleKo || nextSummary !== w.summaryKo || JSON.stringify(nextTags) !== JSON.stringify(w.tags || [])) {
         w.titleKo = nextTitle;
         w.summaryKo = nextSummary;
-        w.tags = [...new Set(nextTags)];
+        w.tags = nextTags;
+        w.updatedAt = Date.now();
         changed++;
       }
     });
     saveWorks();
     renderLibrary();
-    showToast(changed ? `${changed}개 작품에 단어장을 일괄 적용했습니다! ✓` : '변경된 항목이 없습니다.');
+    showToast(changed ? `${changed}개 작품에 최신 단어장을 적용했습니다! ✓` : '이미 최신 단어장이 적용되어 있습니다.');
   });
   document.getElementById('dictAddBtn').addEventListener('click', () => {
     const zh = document.getElementById('dictZhInput').value.trim();
@@ -952,6 +971,7 @@
     const prefLinks = doc.querySelectorAll('#preface a[href*="archiveofourown.org/works/"]');
     if (prefLinks.length > 0) sourceUrl = prefLinks[0].getAttribute('href') || '';
 
+    const rawTags = [];
     const tags = [];
     doc.querySelectorAll('dl.tags dt').forEach(dt => {
       const label = dt.textContent.trim();
@@ -960,17 +980,22 @@
       if (/(Relationship|Characters|Additional Tags|Fandoms|Category)/i.test(label)) {
         dd.querySelectorAll('a').forEach(a => {
           const tRaw = a.textContent.trim();
+          if (tRaw && !rawTags.includes(tRaw)) rawTags.push(tRaw);
           const t = translateWithDict(tRaw);
           if (t && !tags.includes(t)) tags.push(t);
         });
       }
     });
 
-    const statsText = doc.querySelector('dl.tags')?.textContent || '';
-    const pubMatch = statsText.match(/Published:\s*(\d{4}-\d{2}-\d{2})/);
+    const metaAreaText = [
+      doc.querySelector('dl.tags')?.textContent || '',
+      doc.querySelector('dl.stats')?.textContent || '',
+      doc.querySelector('#preface')?.textContent || ''
+    ].join('\n');
+    const pubMatch = metaAreaText.match(/Published:\s*(\d{4}-\d{2}-\d{2})/i);
     const published = pubMatch ? pubMatch[1] : new Date().toISOString().slice(0, 10);
-    const chStatsMatch = statsText.match(/Chapters:\s*(\d+)\s*\/\s*(\d+|\?)/i);
-    const totalChapters = chStatsMatch ? chStatsMatch[2] : '';
+    const chStatsMatch = metaAreaText.match(/Chapters:\s*(\d+)\s*\/\s*(\d+|\?)/i);
+    const totalChapters = chStatsMatch ? chStatsMatch[2].trim() : '';
     const isOngoing = totalChapters === '?';
     const rawSummary = doc.querySelector('#preface blockquote.userstuff')?.textContent.trim() || '';
     const summaryKo = translateWithDict(rawSummary);
@@ -1015,6 +1040,7 @@
     return {
       id: 'work-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       titleKo,
+      rawTitle,
       author,
       published,
       sourceUrl,
@@ -1023,6 +1049,8 @@
       isOngoing,
       serialStatus: isOngoing ? 'ongoing' : 'auto',
       summaryKo,
+      rawSummary,
+      rawTags: rawTags.slice(0, 8),
       tags: tags.slice(0, 8),
       chapters: chapters.length ? chapters : [{ title: 'Chapter 1', original: '', translated: '' }]
     };
@@ -1505,7 +1533,14 @@
     };
     if (editingWorkId) {
       const idx = works.findIndex(x => x.id === editingWorkId);
-      if (idx !== -1) works[idx] = { ...works[idx], ...data };
+      if (idx !== -1) {
+        works[idx] = {
+          ...works[idx],
+          ...data,
+          rawTags: [...data.tags],
+          updatedAt: Date.now()
+        };
+      }
       showToast('작품 정보가 수정되었습니다.');
     } else {
       const fullTrans = document.getElementById('mFullTrans').value.trim();
