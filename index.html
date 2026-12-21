@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v16 · 로그인 전용)</title>
+  <title>나만의 팬픽션 서재 (v17 · 독서·편집 편의성 강화)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -404,6 +404,46 @@
       text-align: center;
     }
     .toast.show { opacity: 1; }
+
+    .tag.clickable { cursor: pointer; transition: all 0.15s; }
+    .tag.clickable:hover { background: var(--accent); color: #fff; }
+    .tag.active { background: var(--accent); color: #fff; }
+    .done-pill {
+      background: #e3efe8;
+      color: #2f6f4f;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+    [data-theme="dark"] .done-pill {
+      background: #1f3b2d;
+      color: #8fd1ae;
+    }
+    .filter-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      font-size: 0.84rem;
+    }
+    .filter-banner.open { display: flex; }
+    .reader-bottom-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .reader-bottom-bar select { width: auto; }
+
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -415,7 +455,7 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v16</span>
+      <span class="badge">v17</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
@@ -453,6 +493,10 @@
       </div>
     </div>
 
+    <div id="activeTagBanner" class="filter-banner">
+      <span>태그 필터: <strong id="activeTagLabel"></strong></span>
+      <button id="clearTagFilterBtn" class="sm">필터 해제 ✕</button>
+    </div>
     <div id="countLabel" style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;"></div>
     <div id="libraryContainer"></div>
   </section>
@@ -491,6 +535,7 @@
         <div style="display:flex; gap:6px; align-items:center;">
           <span id="readerStatus" style="font-size:0.8rem; color:var(--text-muted);"></span>
           <button id="addChapterBtn" class="sm">+ 새 화 추가</button>
+          <button id="deleteChapterBtn" class="sm danger">🗑 현재 화 삭제</button>
         </div>
       </div>
 
@@ -515,10 +560,16 @@
 
       <div id="readerBody"></div>
 
-      <div style="display:flex; justify-content:space-between; margin-top:28px; padding-top:16px; border-top:1px solid var(--border);">
-        <button id="prevChapterBtn">← 이전 화</button>
-        <button onclick="window.scrollTo({top:0, behavior:'smooth'})">맨 위로</button>
-        <button id="nextChapterBtn" class="primary">다음 화 →</button>
+      <div class="reader-bottom-bar">
+        <div class="reader-controls">
+          <button id="bottomBackBtn" class="sm">← 서재로</button>
+          <select id="bottomChapterSelect"></select>
+        </div>
+        <div class="reader-controls">
+          <button id="prevChapterBtn">← 이전 화</button>
+          <button onclick="window.scrollTo({top:0, behavior:'smooth'})">맨 위로</button>
+          <button id="nextChapterBtn" class="primary">다음 화 →</button>
+        </div>
       </div>
     </div>
   </section>
@@ -612,7 +663,8 @@
       <input type="text" id="dictKoInput" placeholder="한국어 (예: 파트너)" />
       <button id="dictAddBtn" class="primary sm" style="white-space:nowrap;">추가</button>
     </div>
-    <div class="modal-actions">
+    <div class="modal-actions" style="justify-content:space-between;">
+      <button id="dictApplyAllBtn" class="sm">🔄 기존 작품에도 일괄 적용</button>
       <button id="closeDictBtn">닫기</button>
     </div>
   </div>
@@ -621,7 +673,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v16_data';
+  const DB_KEY = 'fanfic_library_v17_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -752,6 +804,25 @@
   document.getElementById('closeDictBtn').addEventListener('click', () => {
     document.getElementById('dictModal').classList.remove('open');
   });
+  document.getElementById('dictApplyAllBtn').addEventListener('click', () => {
+    if (!works.length) return;
+    if (!confirm('등록된 단어장으로 기존 작품의 제목·태그·줄거리 요약을 일괄 변환할까요?')) return;
+    let changed = 0;
+    works.forEach(w => {
+      const nextTitle = formatTitleWithKo(w.titleKo || '');
+      const nextSummary = translateWithDict(w.summaryKo || '');
+      const nextTags = (w.tags || []).map(t => translateWithDict(t));
+      if (nextTitle !== w.titleKo || nextSummary !== w.summaryKo || JSON.stringify(nextTags) !== JSON.stringify(w.tags || [])) {
+        w.titleKo = nextTitle;
+        w.summaryKo = nextSummary;
+        w.tags = [...new Set(nextTags)];
+        changed++;
+      }
+    });
+    saveWorks();
+    renderLibrary();
+    showToast(changed ? `${changed}개 작품에 단어장을 일괄 적용했습니다! ✓` : '변경된 항목이 없습니다.');
+  });
   document.getElementById('dictAddBtn').addEventListener('click', () => {
     const zh = document.getElementById('dictZhInput').value.trim();
     const ko = document.getElementById('dictKoInput').value.trim();
@@ -770,10 +841,13 @@
   loadDict();
 
 
+  const PROGRESS_KEY = 'fanfic_library_v17_progress';
   let works = [];
   let viewMode = 'card';
+  let activeTagFilter = '';
   let currentWorkId = null;
   let currentChapterIdx = 0;
+  let draftSaveTimer = null;
   let editingWorkId = null;
   let fontSize = 17;
   let themeIdx = 0;
@@ -929,7 +1003,17 @@
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     const sortBy = document.getElementById('sortSelect').value;
 
+    const banner = document.getElementById('activeTagBanner');
+    const bannerLabel = document.getElementById('activeTagLabel');
+    if (activeTagFilter) {
+      banner.classList.add('open');
+      bannerLabel.textContent = '#' + activeTagFilter;
+    } else {
+      banner.classList.remove('open');
+    }
+
     let filtered = works.filter(w => {
+      if (activeTagFilter && !(w.tags || []).includes(activeTagFilter)) return false;
       if (!q) return true;
       const hay = [w.titleKo, w.author, w.summaryKo, w.lang, ...(w.tags || [])].join(' ').toLowerCase();
       return hay.includes(q);
@@ -951,17 +1035,22 @@
 
     if (viewMode === 'card') {
       container.innerHTML = `<div class="cards-grid">${filtered.map(w => {
+        const totalCh = (w.chapters || []).length;
         const doneCount = (w.chapters || []).filter(c => c.translated && c.translated.trim()).length;
+        const isCompleted = totalCh > 0 && doneCount === totalCh;
         return `
         <div class="card">
           <div class="card-top">
-            <span class="lang-pill">${esc(w.lang || '작품')}</span>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <span class="lang-pill">${esc(w.lang || '작품')}</span>
+              ${isCompleted ? '<span class="done-pill">완결</span>' : ''}
+            </div>
             <span>${esc(w.published || '')}</span>
           </div>
           <div class="card-title" onclick="openReader('${w.id}')">${esc(w.titleKo)}</div>
           <div class="card-sub">by ${esc(w.author || '작자 미상')} · 번역 ${doneCount}/${w.chapters.length}화</div>
           <div class="card-summary">${esc(w.summaryKo || '줄거리 요약 없음 (편집에서 추가 가능)')}</div>
-          <div class="tags">${(w.tags || []).slice(0, 5).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
+          <div class="tags">${(w.tags || []).slice(0, 5).map(t => `<span class="tag clickable ${activeTagFilter === t ? 'active' : ''}" onclick="toggleTagFilter('${esc(t)}')">#${esc(t)}</span>`).join('')}</div>
           <div class="card-footer">
             <div style="display:flex; gap:6px; align-items:center;">
               <button class="sm primary" onclick="openReader('${w.id}')">읽기</button>
@@ -995,7 +1084,7 @@
                 <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${esc((w.summaryKo || '').slice(0, 70))}</div>
               </td>
               <td style="white-space:nowrap;">${esc(w.author || '')}</td>
-              <td><div class="tags">${(w.tags || []).slice(0, 4).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div></td>
+              <td><div class="tags">${(w.tags || []).slice(0, 4).map(t => `<span class="tag clickable ${activeTagFilter === t ? 'active' : ''}" onclick="toggleTagFilter('${esc(t)}')">#${esc(t)}</span>`).join('')}</div></td>
               <td style="white-space:nowrap;">
                 ${w.sourceUrl ? `<a class="btn sm" href="${esc(w.sourceUrl)}" target="_blank" rel="noopener noreferrer">링크 ↗</a>` : '-'}
               </td>
@@ -1010,14 +1099,52 @@
     }
   }
 
+  window.toggleTagFilter = function(tag) {
+    activeTagFilter = activeTagFilter === tag ? '' : tag;
+    renderLibrary();
+  };
+
+  function getProgressMap() {
+    try { return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch { return {}; }
+  }
+  function saveReadingProgress(workId, chIdx, scrollY) {
+    try {
+      const map = getProgressMap();
+      map[workId] = { chIdx, scrollY, updatedAt: Date.now() };
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
+    } catch {}
+  }
+  function getDraftKey(workId, chIdx) {
+    return `fanfic_draft_v17_${workId}_${chIdx}`;
+  }
+  function hasUnsavedEditorChanges() {
+    const box = document.getElementById('editorBox');
+    if (!box.classList.contains('open')) return false;
+    const work = works.find(w => w.id === currentWorkId);
+    if (!work) return false;
+    const saved = work.chapters[currentChapterIdx]?.translated || '';
+    const current = document.getElementById('chapterTransTextarea').value;
+    return current !== saved;
+  }
+  function confirmLeaveEditorIfDirty() {
+    if (!hasUnsavedEditorChanges()) return true;
+    const current = document.getElementById('chapterTransTextarea').value;
+    try { localStorage.setItem(getDraftKey(currentWorkId, currentChapterIdx), current); } catch {}
+    return confirm('저장하지 않은 번역 수정 내용이 있습니다. 임시저장 후 이동할까요?');
+  }
+
   window.openReader = function(id) {
     currentWorkId = id;
-    currentChapterIdx = 0;
+    const work = works.find(w => w.id === id);
+    const prog = getProgressMap()[id];
+    const maxIdx = work ? Math.max(0, work.chapters.length - 1) : 0;
+    currentChapterIdx = prog && typeof prog.chIdx === 'number' ? Math.min(prog.chIdx, maxIdx) : 0;
     document.getElementById('editorBox').classList.remove('open');
     document.getElementById('libraryView').style.display = 'none';
     document.getElementById('readerView').style.display = 'block';
     renderReader();
-    window.scrollTo({ top: 0 });
+    const targetY = prog && typeof prog.scrollY === 'number' ? prog.scrollY : 0;
+    window.scrollTo({ top: targetY });
   };
 
   function renderReader() {
@@ -1068,6 +1195,10 @@
       }
     }
 
+    const bSel = document.getElementById('bottomChapterSelect');
+    if (bSel) bSel.innerHTML = chSel.innerHTML;
+    saveReadingProgress(work.id, currentChapterIdx, window.scrollY || 0);
+
     document.getElementById('prevChapterBtn').disabled = currentChapterIdx === 0;
     document.getElementById('nextChapterBtn').disabled = currentChapterIdx >= work.chapters.length - 1;
   }
@@ -1076,7 +1207,12 @@
     const work = works.find(w => w.id === currentWorkId);
     if (!work) return;
     const ch = work.chapters[currentChapterIdx];
-    document.getElementById('chapterTransTextarea').value = ch.translated || '';
+    const draft = localStorage.getItem(getDraftKey(work.id, currentChapterIdx));
+    if (draft !== null && draft !== (ch.translated || '') && confirm('이전에 임시저장된 번역 초안이 있습니다. 불러올까요?')) {
+      document.getElementById('chapterTransTextarea').value = draft;
+    } else {
+      document.getElementById('chapterTransTextarea').value = ch.translated || '';
+    }
     document.getElementById('editorBox').classList.add('open');
     document.getElementById('chapterTransTextarea').focus();
   };
@@ -1165,32 +1301,42 @@
     document.getElementById('libraryView').style.display = 'block';
     renderLibrary();
   }
-  document.getElementById('goHomeBtn').addEventListener('click', goHome);
-  document.getElementById('backBtn').addEventListener('click', goHome);
+  document.getElementById('clearTagFilterBtn').addEventListener('click', () => {
+    activeTagFilter = '';
+    renderLibrary();
+  });
+  document.getElementById('goHomeBtn').addEventListener('click', () => {
+    if (!confirmLeaveEditorIfDirty()) return;
+    goHome();
+  });
+  document.getElementById('backBtn').addEventListener('click', () => {
+    if (!confirmLeaveEditorIfDirty()) return;
+    goHome();
+  });
+  document.getElementById('bottomBackBtn').addEventListener('click', () => {
+    if (!confirmLeaveEditorIfDirty()) return;
+    goHome();
+  });
 
-  document.getElementById('chapterSelect').addEventListener('change', e => {
-    currentChapterIdx = Number(e.target.value);
+  function switchChapter(nextIdx) {
+    if (!confirmLeaveEditorIfDirty()) {
+      renderReader();
+      return;
+    }
+    currentChapterIdx = nextIdx;
     document.getElementById('editorBox').classList.remove('open');
     renderReader();
     window.scrollTo({ top: 0 });
-  });
+  }
+  document.getElementById('chapterSelect').addEventListener('change', e => switchChapter(Number(e.target.value)));
+  document.getElementById('bottomChapterSelect').addEventListener('change', e => switchChapter(Number(e.target.value)));
   document.getElementById('modeSelect').addEventListener('change', renderReader);
   document.getElementById('prevChapterBtn').addEventListener('click', () => {
-    if (currentChapterIdx > 0) {
-      currentChapterIdx--;
-      document.getElementById('editorBox').classList.remove('open');
-      renderReader();
-      window.scrollTo({ top: 0 });
-    }
+    if (currentChapterIdx > 0) switchChapter(currentChapterIdx - 1);
   });
   document.getElementById('nextChapterBtn').addEventListener('click', () => {
     const w = works.find(x => x.id === currentWorkId);
-    if (w && currentChapterIdx < w.chapters.length - 1) {
-      currentChapterIdx++;
-      document.getElementById('editorBox').classList.remove('open');
-      renderReader();
-      window.scrollTo({ top: 0 });
-    }
+    if (w && currentChapterIdx < w.chapters.length - 1) switchChapter(currentChapterIdx + 1);
   });
 
   document.getElementById('toggleEditChapterBtn').addEventListener('click', () => {
@@ -1205,6 +1351,7 @@
     const w = works.find(x => x.id === currentWorkId);
     if (!w) return;
     w.chapters[currentChapterIdx].translated = document.getElementById('chapterTransTextarea').value;
+    try { localStorage.removeItem(getDraftKey(w.id, currentChapterIdx)); } catch {}
     saveWorks();
     document.getElementById('editorBox').classList.remove('open');
     renderReader();
@@ -1222,6 +1369,40 @@
     openChapterEditor();
     showToast(`Chapter ${nextNum}가 추가되었습니다.`);
   });
+
+  document.getElementById('deleteChapterBtn').addEventListener('click', () => {
+    const w = works.find(x => x.id === currentWorkId);
+    if (!w) return;
+    if (w.chapters.length <= 1) {
+      showToast('작품에는 최소 1개 이상의 챕터가 있어야 합니다.');
+      return;
+    }
+    const target = w.chapters[currentChapterIdx];
+    if (!confirm(`"${target.title}" 챕터를 삭제할까요?`)) return;
+    try { localStorage.removeItem(getDraftKey(w.id, currentChapterIdx)); } catch {}
+    w.chapters.splice(currentChapterIdx, 1);
+    if (currentChapterIdx >= w.chapters.length) currentChapterIdx = w.chapters.length - 1;
+    saveWorks();
+    document.getElementById('editorBox').classList.remove('open');
+    renderReader();
+    showToast('현재 챕터가 삭제되었습니다.');
+  });
+
+  document.getElementById('chapterTransTextarea').addEventListener('input', () => {
+    if (!currentWorkId) return;
+    clearTimeout(draftSaveTimer);
+    const val = document.getElementById('chapterTransTextarea').value;
+    draftSaveTimer = setTimeout(() => {
+      try { localStorage.setItem(getDraftKey(currentWorkId, currentChapterIdx), val); } catch {}
+    }, 600);
+  });
+
+  window.addEventListener('scroll', () => {
+    if (!currentWorkId) return;
+    if (document.getElementById('readerView').style.display !== 'none') {
+      saveReadingProgress(currentWorkId, currentChapterIdx, window.scrollY || 0);
+    }
+  }, { passive: true });
 
   document.getElementById('googleTransBtn').addEventListener('click', () => {
     const w = works.find(x => x.id === currentWorkId);
@@ -1418,6 +1599,10 @@
     if (!file) return;
     const w = works.find(x => x.id === currentWorkId);
     if (!w) return;
+    const existingCount = (w.chapters || []).filter(c => c.translated && c.translated.trim()).length;
+    if (existingCount > 0 && !confirm(`기존 ${existingCount}화 번역본을 교체할까요?`)) {
+      return;
+    }
     const text = await extractTranslationText(file);
     if (!text) {
       showToast('파일에서 텍스트를 찾지 못했습니다.');
