@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v13 · 다중 사용자 동기화)</title>
+  <title>나만의 팬픽션 서재 (v14 · 자동 동기화)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -415,11 +415,11 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v13</span>
+      <span class="badge">v14</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
-      <button id="cloudBtn" class="sm">☁️ 클라우드 동기화</button>
+      <button id="cloudBtn" class="sm" title="클라우드 동기화 상태">☁️ 로그인 대기</button>
       <button id="dictBtn" class="sm">📖 한·중 단어장</button>
       <button id="themeBtn" class="sm">🌗 테마</button>
       <button id="backupBtn" class="sm">💾 백업/복원</button>
@@ -652,7 +652,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v13_data';
+  const DB_KEY = 'fanfic_library_v14_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -1554,10 +1554,10 @@
       if (btn) btn.textContent = '☁️ 동기화 중 ✓';
     } else {
       if (badge) {
-        badge.textContent = '현재 상태: 연결되지 않음 (로컬 저장 모드)' + (msg ? ' · ' + msg : '');
+        badge.textContent = '현재 상태: ' + (msg || 'Google 로그인 대기 중');
         badge.style.color = 'var(--text-muted)';
       }
-      if (btn) btn.textContent = '☁️ 클라우드 동기화';
+      if (btn) btn.textContent = msg ? '☁️ ' + msg : '☁️ 로그인 대기';
     }
   }
 
@@ -1803,6 +1803,16 @@
     showToast('클라우드 동기화 연결이 해제되었습니다.');
   });
 
+  const BUILTIN_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBkIs8g3h1ZY6b-m-20ZcpxP2BEsjqhZFQ",
+    authDomain: "my-fanfic-library.firebaseapp.com",
+    projectId: "my-fanfic-library",
+    storageBucket: "my-fanfic-library.firebasestorage.app",
+    messagingSenderId: "533491381849",
+    appId: "1:533491381849:web:7cc32b20deb2444d8fe348",
+    measurementId: "G-ECEX3J7DPF"
+  };
+
   // Init
   loadWorks();
   renderLibrary();
@@ -1810,8 +1820,12 @@
     const raw = localStorage.getItem(FB_CONFIG_KEY);
     if (raw) {
       const cfg = parseFirebaseConfigInput(raw);
-      if (cfg) initFirebaseSync(cfg);
+      if (cfg) {
+        initFirebaseSync(cfg);
+        return;
+      }
     }
+    initFirebaseSync(BUILTIN_FIREBASE_CONFIG);
   })();
 </script>
 </body>
