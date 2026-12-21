@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>나만의 팬픽션 서재 (v12 · Google 로그인 동기화)</title>
+  <title>나만의 팬픽션 서재 (v13 · 다중 사용자 동기화)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -415,7 +415,7 @@
   <div class="header-inner">
     <div class="brand" id="goHomeBtn">
       <span>📚 나만의 팬픽션 서재</span>
-      <span class="badge">v12</span>
+      <span class="badge">v13</span>
     </div>
     <div class="header-actions">
       <button id="authBtn" class="sm">🔑 Google 로그인</button>
@@ -625,7 +625,7 @@
     <h3>☁️ Firebase 실시간 클라우드 동기화</h3>
     <p style="font-size:0.82rem; color:var(--text-muted); line-height:1.5;">
       복사해 두신 <code>firebaseConfig</code> 코드 전체(또는 <code>{ ... }</code> 부분)를 아래에 붙여넣고 저장하세요.
-      PC와 스마트폰에 각각 1번씩만 입력해 두고 상단 <strong>🔑 Google 로그인</strong>을 하시면, 본인 계정으로 로그인된 기기에서만 작품 목록·번역본·단어장이 실시간 동기화됩니다.
+      각 사용자가 상단 <strong>🔑 Google 로그인</strong>으로 본인 계정에 로그인하면, <strong>사용자별(UID) 독립 서랍</strong>에 작품 목록·번역본·단어장이 저장되어 다른 사람과 데이터가 섞이지 않습니다.
     </p>
     <div id="cloudStatusBadge" style="font-size:0.8rem; padding:6px 10px; border-radius:8px; background:var(--surface-2); color:var(--text-muted);">
       현재 상태: 연결되지 않음 (로컬 저장 모드)
@@ -652,7 +652,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DB_KEY = 'fanfic_library_v12_data';
+  const DB_KEY = 'fanfic_library_v13_data';
 
   const DICT_KEY = 'fanfic_library_v7_dict';
   const DEFAULT_DICT = [
@@ -1594,14 +1594,51 @@
     }
   }
 
+  function getUserDataCol() {
+    if (!fbDb || !fbUser) return null;
+    return fbDb.collection('users').doc(fbUser.uid).collection('data');
+  }
+
+  async function migrateLegacyDataIfNeeded(worksDocRef, dictDocRef) {
+    if (!fbUser || fbUser.email !== 'hamaga109@gmail.com') return false;
+    try {
+      const legacyWorksRef = fbDb.collection('fanfic_library').doc('works_v1');
+      const legacyDictRef = fbDb.collection('fanfic_library').doc('dict_v1');
+      const [lWorksSnap, lDictSnap] = await Promise.all([
+        legacyWorksRef.get().catch(() => null),
+        legacyDictRef.get().catch(() => null)
+      ]);
+      let migrated = false;
+      if (lWorksSnap && lWorksSnap.exists && Array.isArray(lWorksSnap.data().works)) {
+        await worksDocRef.set({ works: lWorksSnap.data().works, updatedAt: Date.now(), migratedFrom: 'fanfic_library' });
+        migrated = true;
+      }
+      if (lDictSnap && lDictSnap.exists && Array.isArray(lDictSnap.data().dict)) {
+        await dictDocRef.set({ dict: lDictSnap.data().dict, updatedAt: Date.now(), migratedFrom: 'fanfic_library' });
+        migrated = true;
+      }
+      if (migrated) {
+        showToast('기존 서재 데이터를 내 계정(UID) 서랍으로 자동 이전했습니다! ✓', 3500);
+      }
+      return migrated;
+    } catch (err) {
+      console.warn('Legacy migration skipped:', err);
+      return false;
+    }
+  }
+
   function attachFirestoreListeners() {
-    if (!fbDb) return;
+    const col = getUserDataCol();
+    if (!col) return;
     if (fbUnsubWorks) fbUnsubWorks();
     if (fbUnsubDict) fbUnsubDict();
 
-    // Real-time listener for works collection
-    const worksDocRef = fbDb.collection('fanfic_library').doc('works_v1');
-    fbUnsubWorks = worksDocRef.onSnapshot(snap => {
+    const worksDocRef = col.doc('works_v1');
+    const dictDocRef = col.doc('dict_v1');
+
+    // Real-time listener for user-isolated works
+    let migrationChecked = false;
+    fbUnsubWorks = worksDocRef.onSnapshot(async snap => {
       if (snap.exists) {
         const data = snap.data();
         if (Array.isArray(data.works)) {
@@ -1615,9 +1652,17 @@
           }
           isRemoteUpdating = false;
         }
-      } else if (works && works.length) {
-        // First time connecting: upload existing local works to cloud
-        worksDocRef.set({ works, updatedAt: Date.now() }).catch(console.error);
+      } else {
+        // If empty, try migrating legacy data first (for hamaga109@gmail.com)
+        if (!migrationChecked) {
+          migrationChecked = true;
+          const migrated = await migrateLegacyDataIfNeeded(worksDocRef, dictDocRef);
+          if (migrated) return;
+        }
+        // Otherwise initialize user's own shelf with current local works
+        if (works && works.length) {
+          worksDocRef.set({ works, updatedAt: Date.now() }).catch(console.error);
+        }
       }
       updateCloudStatus(true);
     }, err => {
@@ -1626,8 +1671,7 @@
       showToast('Firestore 오류: ' + err.message);
     });
 
-    // Real-time listener for dictionary
-    const dictDocRef = fbDb.collection('fanfic_library').doc('dict_v1');
+    // Real-time listener for user-isolated dictionary
     fbUnsubDict = dictDocRef.onSnapshot(snap => {
       if (snap.exists && Array.isArray(snap.data().dict)) {
         isRemoteUpdating = true;
@@ -1667,8 +1711,9 @@
   }
 
   function pushWorksToCloud() {
-    if (!fbDb || isRemoteUpdating) return;
-    fbDb.collection('fanfic_library').doc('works_v1').set({
+    const col = getUserDataCol();
+    if (!col || isRemoteUpdating) return;
+    col.doc('works_v1').set({
       works,
       updatedAt: Date.now()
     }).catch(err => {
@@ -1678,8 +1723,9 @@
   }
 
   function pushDictToCloud() {
-    if (!fbDb || isRemoteUpdating) return;
-    fbDb.collection('fanfic_library').doc('dict_v1').set({
+    const col = getUserDataCol();
+    if (!col || isRemoteUpdating) return;
+    col.doc('dict_v1').set({
       dict: userDict,
       updatedAt: Date.now()
     }).catch(console.error);
